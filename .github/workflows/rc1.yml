@@ -1,0 +1,77 @@
+name: Verify and publish RC 1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rc1.yml'
+      - 'packaging/verify_install.py'
+      - 'downloads/StartupTray-v0.9.12-RC1-*'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: startuptray-rc1
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'Martinlee-123/StartupTray' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the exact public commit without credentials
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init --quiet .
+          if ($LASTEXITCODE) { throw 'Cannot initialize checkout' }
+          git -c core.autocrlf=false fetch --quiet --no-tags --depth=1 https://github.com/Martinlee-123/StartupTray.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Cannot fetch candidate' }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong commit' }
+          if ((Get-Content downloads/candidate.txt -Raw).Trim() -ne 'v0.9.12-rc.1') { throw 'Wrong candidate' }
+      - name: Check packages, install, upgrade from Beta 10, block downgrade and uninstall
+        shell: pwsh
+        run: python -B packaging/verify_install.py --hosted-install
+
+  prerelease:
+    needs: verify
+    if: github.repository == 'Martinlee-123/StartupTray' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the same immutable packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --quiet .
+          git fetch --quiet --no-tags --depth=1 https://github.com/Martinlee-123/StartupTray.git "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd downloads
+          grep -E '^[0-9a-f]{64}  StartupTray-v0\.9\.12-RC1-(Portable-x64\.zip|Setup-x64\.msi|Source\.zip)$' SHA256SUMS.txt > SHA256SUMS-RC1.txt
+          test "$(wc -l < SHA256SUMS-RC1.txt)" -eq 3
+          sha256sum --check --strict SHA256SUMS-RC1.txt
+      - name: Create a new prerelease only after Windows verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.9.12-rc.1
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. No changes made."
+            exit 0
+          fi
+          test -z "$(git ls-remote --tags https://github.com/Martinlee-123/StartupTray.git "refs/tags/$tag")"
+          cd downloads
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title 'StartupTray 0.9.12 RC 1 · Windows x64' \
+            --notes-file ../docs/RC1.md \
+            StartupTray-v0.9.12-RC1-Portable-x64.zip StartupTray-v0.9.12-RC1-Setup-x64.msi \
+            StartupTray-v0.9.12-RC1-Source.zip SHA256SUMS-RC1.txt
