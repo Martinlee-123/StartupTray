@@ -67,7 +67,7 @@ def check(proc):
         rect=w.RECT()
         ui.GetClientRect(hwnd,c.byref(rect))
         dpi=ui.GetDpiForWindow(hwnd)
-        assert 'Beta 4' in title.value
+        assert 'Beta 8' in title.value
         width=round(rect.right*96/dpi)
         height=round(rect.bottom*96/dpi)
         rail=(196 if width>=1060 else 176) if width>=844 and height>=500 else 0
@@ -85,6 +85,10 @@ def check(proc):
         else:
             click_dip(-73,28)
         assert not has_edit(), "Settings did not open"
+        for x,y in [(-254,height-22),(-167,height-22),(-288,29)]:
+            click_dip(x,y)
+            assert not has_edit(), "Demo transfer or check changed the current view"
+        print("PASS demo import/export and version controls stay offline and responsive")
         send(0x100,0x1b)
         assert has_edit(), "Manager did not reopen"
         if rail:

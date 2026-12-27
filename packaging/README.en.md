@@ -1,8 +1,22 @@
-# StartupTray 0.9.9 Beta 4
+# StartupTray 0.9.10 Beta 8
 
-The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 4. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
+The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 8. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
 
-Windows 10 and 11 x64. This unsigned preview has no online update channel. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
+Windows 10 and 11 x64. This unsigned preview checks GitHub only on request. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
+
+## Changes in Beta 8
+
+At the bottom of Settings, Export saves a .stcfg file with language, appearance, launch view, density, layout, alerts, pins and groups. This file includes app names and custom labels in plaintext. Keep it private. Import checks the file before asking to replace these settings. Apps match by source and entry name. Importing never installs missing apps.
+
+Reset defaults applies to the same settings. Startup switch states, hotkeys, launch delays and startup history are preserved. Pin and category undo records from this session are cleared. A single backup is written to %LOCALAPPDATA%\StartupTray\before-import.stcfg before importing or resetting. Import that file to restore it. In the demo, file transfers are disabled and Reset changes only samples.
+
+Right-click an app for recommendations, pinning, location or file properties. File actions require a verified local EXE. If Windows denies access to a source, check Settings > Apps > Startup and use F5 to retry.
+
+Version and updates asks before contacting api.github.com for the latest stable release and raw.githubusercontent.com for downloads/latest.txt. Requests include an app version and normal connection metadata. No inventory or logs are sent. Demo mode stays offline. Browser navigation requires confirmation. No code is downloaded or run by the checker.
+
+The quick panel rescans startup states each time it opens. On first open it reads pinned app details in the background. Use F5 to refresh names and icons. The hidden panel keeps up to eight app icons and drops its saved frame after about 20 seconds.
+
+In a normal session, unhandled Windows exceptions can produce a local %LOCALAPPDATA%\StartupTray\crash-v1.log entry with a UTC timestamp, version and exception code. The log excludes paths, commands and dumps. It stays on this computer and starts over when it reaches 16 KiB. Force quits or power loss may leave no record. Exit StartupTray before deleting it. Demo sessions do not enable crash logging.
 
 ## First-run tour
 
@@ -25,10 +39,10 @@ The six-step tour opens in the manager. Click the dashed box or Next to advance 
 
 Only an explicitly enabled personal StartupTray login shortcut can arm 30, 60 or 120 second delays. Delaying a personal, argument-free GUI app turns its original switch off. An updated target, a conflicting running process, a changed plan, exiting the tray or exceeding the deadline by more than 30 seconds may skip that launch. The original switch remains off.
 
-Before moving the app, upgrading or uninstalling it, cancel every delay and restore the corresponding switch. Review conflicts individually. Remove the StartupTray sign-in shortcut if you added it. Exit from the tray. Uninstall an installed copy through Windows Settings, or delete the extracted folder for a portable copy. Prior copies must be closed before an upgrade. Uninstalling an earlier installer first is recommended. The MSI does not reverse previous switch changes or erase your local history.
+Before moving the app, upgrading or uninstalling it, cancel every delay and restore the corresponding switch. Review conflicts individually. Remove the StartupTray sign-in shortcut if you added it. Exit from the tray. Uninstall an installed copy through Windows Settings, or delete the extracted folder for a portable copy. Prior copies must be closed before an upgrade. This MSI detects older packages in the same upgrade family and blocks downgrades. Verify upgrades on a test account before deployment. The MSI does not reverse previous switch changes or erase your local history.
 
 ## Privacy and coverage
 
 The program reads supported Run keys, Startup folders and StartupApproved states. It does not manage services, scheduled tasks, RunOnce or packaged-app startup tasks. With user confirmation it can create a personal startup shortcut or modify recognized approval states. Machine-wide changes require administrator consent. The approval format may differ between Windows versions.
 
-Preferences and pins remain in %LOCALAPPDATA%\StartupTray. History, activity, snapshots and delay plans are encrypted for the current user with DPAPI. Paths and arguments are checked with digests. Resource samples remain in memory. No telemetry, cloud sync or remote update service is included. Other applications may have their own network behavior. Do not share your private data files.
+Preferences and pins remain in %LOCALAPPDATA%\StartupTray. History, activity, snapshots and delay plans are encrypted for the current user with DPAPI. Paths and arguments are checked with digests. Resource samples remain in memory. No telemetry, cloud sync, automatic downloads or unattended updates. Other applications may have their own network behavior. Do not share your private data files.

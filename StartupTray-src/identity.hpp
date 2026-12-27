@@ -1,20 +1,27 @@
 #pragma once
-#include "startup.hpp"
+#include "history.hpp"
 namespace st {
 inline AppIdentity readMetadata(const Str& path) {
     AppIdentity info;
-    DWORD dummy = 0, len = GetFileVersionInfoSizeW(path.c_str(), &dummy);
+    static HMODULE version = LoadLibraryExW(L"version.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    static const auto size =
+        systemExport<decltype(&GetFileVersionInfoSizeW)>(version, "GetFileVersionInfoSizeW");
+    static const auto get = systemExport<decltype(&GetFileVersionInfoW)>(version, "GetFileVersionInfoW");
+    static const auto query = systemExport<decltype(&VerQueryValueW)>(version, "VerQueryValueW");
+    if (!size || !get || !query)
+        return info;
+    DWORD dummy = 0, len = size(path.c_str(), &dummy);
     if (!len || len > 4194304)
         return info;
     vector<BYTE> bytes(len);
-    if (!GetFileVersionInfoW(path.c_str(), 0, len, bytes.data()))
+    if (!get(path.c_str(), 0, len, bytes.data()))
         return info;
     struct Lang {
         WORD language, codepage;
     };
     Lang* codes = nullptr;
     UINT n = 0;
-    if (!VerQueryValueW(bytes.data(), L"\\VarFileInfo\\Translation", (void**)&codes, &n))
+    if (!query(bytes.data(), L"\\VarFileInfo\\Translation", (void**)&codes, &n))
         return info;
     auto read = [&](Str& target, const Lang& code, const wchar_t* field) {
         if (!target.empty())
@@ -23,7 +30,7 @@ inline AppIdentity readMetadata(const Str& path) {
         swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\%ls", code.language, code.codepage, field);
         wchar_t* s = nullptr;
         UINT count = 0;
-        if (VerQueryValueW(bytes.data(), key, (void**)&s, &count) && count > 1 && count <= 1024) {
+        if (query(bytes.data(), key, (void**)&s, &count) && count > 1 && count <= 1024) {
             Str value(s, count - 1);
             if (value.find(L'\0') == Str::npos)
                 target = clean(value);
@@ -43,7 +50,13 @@ struct IdentityCache {
         AppIdentity info;
     };
     std::map<Str, Cached> files;
-    void populate(Inventory& db, const std::set<Str>* wanted = nullptr) {
+    struct Link {
+        Str stamp, target;
+        Bytes content;
+    };
+    std::map<Str, Link> links;
+    // Only the pinned preview may reuse link targets. Full scans and writes resolve them live.
+    void populate(Inventory& db, const std::set<Str>* wanted = nullptr, bool preview = false) {
         if (files.size() > 1024)
             files.clear();
         for (auto& e : db.entries) {
@@ -56,8 +69,23 @@ struct IdentityCache {
                 if (extension(e.cmd) == L".lnk" && local(e.cmd)) {
                     DWORD attrs = GetFileAttributesW(e.cmd.c_str());
                     if (attrs != INVALID_FILE_ATTRIBUTES &&
-                        !(attrs & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_REPARSE_POINT)))
-                        target = shortcutTarget(e.cmd);
+                        !(attrs & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_REPARSE_POINT))) {
+                        Bytes content;
+                        const bool cacheable =
+                            preview && !e.stamp.empty() && bytesFromFile(e.cmd, content, 32768);
+                        auto found = links.find(e.cmd);
+                        if (cacheable && found != links.end() && found->second.stamp == e.stamp &&
+                            found->second.content == content)
+                            target = found->second.target;
+                        else {
+                            target = shortcutTarget(e.cmd);
+                            if (cacheable && !target.empty() && target != e.cmd) {
+                                if (links.size() >= 32)
+                                    links.erase(links.begin());
+                                links[e.cmd] = {e.stamp, target, std::move(content)};
+                            }
+                        }
+                    }
                 }
             } else
                 target = executable(e.cmd);

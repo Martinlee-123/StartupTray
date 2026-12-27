@@ -251,7 +251,8 @@ struct Canvas {
     }
 };
 struct AppIcon {
-    Str target;
+    Str target, stamp;
+    ULONGLONG scan = 0, used = 0, serial = 0, retryAt = 0;
     HICON icon = nullptr;
     AppIcon() = default;
     AppIcon(const AppIcon&) = delete;
@@ -263,24 +264,55 @@ struct AppIcon {
 struct IconCache {
     bool defer = false;
     std::map<Str, AppIcon> images;
+    ULONGLONG scan = 1, clock = 0, revision = 0;
+    void trim(size_t limit) {
+        while (images.size() > limit) {
+            auto oldest = std::min_element(images.begin(), images.end(), [](const auto& a, const auto& b) {
+                return a.second.used < b.second.used;
+            });
+            images.erase(oldest);
+        }
+    }
     const AppIcon& get(const Entry& entry, bool demo) {
         if (defer) {
             static const AppIcon placeholder{};
             return placeholder;
         }
-        auto it = images.try_emplace(entry.id());
-        auto& a = it.first->second;
-        if (it.second) {
-            a.target = demo ? entry.cmd
-                       : !entry.identity.target.empty()
-                           ? entry.identity.target
-                           : (folder(entry.src) ? shortcutTarget(entry.cmd) : executable(entry.cmd));
-            if (!demo && extension(a.target) == L".exe" && local(a.target)) {
-                DWORD attrs = GetFileAttributesW(a.target.c_str());
-                if (attrs != INVALID_FILE_ATTRIBUTES &&
-                    !(attrs &
-                      (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE)))
-                    ExtractIconExW(a.target.c_str(), 0, &a.icon, nullptr, 1);
+        Str id = entry.id();
+        auto found = images.find(id);
+        if (found == images.end()) {
+            trim(63);
+            found = images.try_emplace(id).first;
+        }
+        auto& a = found->second;
+        a.used = ++clock;
+        if (a.scan == scan)
+            return a;
+        a.scan = scan;
+        Str target = demo ? entry.cmd
+                     : !entry.identity.target.empty()
+                         ? entry.identity.target
+                         : (folder(entry.src) ? shortcutTarget(entry.cmd) : executable(entry.cmd));
+        Str stamp;
+        if (!demo && extension(target) == L".exe" && local(target)) {
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            if (GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &data) &&
+                !(data.dwFileAttributes &
+                  (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE)))
+                stamp = fileStamp(data);
+        }
+        if (!a.serial || target != a.target || stamp != a.stamp ||
+            (!stamp.empty() && !a.icon && GetTickCount64() >= a.retryAt)) {
+            if (a.icon)
+                DestroyIcon(a.icon);
+            a.icon = nullptr;
+            a.target = target;
+            a.stamp = stamp;
+            a.serial = ++revision;
+            if (!stamp.empty()) {
+                ExtractIconExW(a.target.c_str(), 0, &a.icon, nullptr, 1);
+                if (!a.icon)
+                    a.retryAt = GetTickCount64() + 20000;
             }
         }
         return a;

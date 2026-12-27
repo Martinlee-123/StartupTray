@@ -37,7 +37,7 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
                          : tr(L"设置保存在当前 Windows 账户下", L"Saved locally for this Windows account"),
                {left + 63, 98, span - 180, 24}, 13, p.muted);
         g.round({right - 113, 82, 111, 30}, 15, p.soft);
-        g.text(L"v0.9.9  Beta 4", {right - 113, 82, 111, 30}, 13, p.active, true, DT_CENTER);
+        g.text(L"v0.9.10  Beta 8", {right - 113, 82, 111, 30}, 13, p.active, true, DT_CENTER);
     }
     const auto& prefs = preferences.value;
     auto panel = [&](int index, const wchar_t* name, const wchar_t* hint) {
@@ -122,7 +122,7 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
     g.fill({0, h - 44, w, 1}, p.edge);
     const bool problem = preferences.failed || preferences.backupFailed || alertError || fail;
     if (problem)
-        hot({Problem}, {14, h - 43, w - 28, 41});
+        hot({Problem}, {14, h - 43, w - 315, 41});
     Str caption =
         (preferences.failed || alertError)
             ? tr(L"设置未能读取，点此查看处理方法。", L"Unable to load settings. Click for details.")
@@ -134,6 +134,15 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
         : preview()
             ? tr(L"演示模式，退出后重置", L"Demo settings reset on exit")
             : tr(L"修改后自动保存。按 Esc 返回。", L"Changes are saved automatically. Press Esc to go back.");
-    g.text(caption, {23, h - 44, w - 43, 44}, 12, problem ? p.alert : p.muted);
+    g.text(caption, {23, h - 44, w - 331, 44}, 12, problem ? p.alert : p.muted);
+    auto tool = [&](Action action, int x, int size, const wchar_t* title) {
+        Box b{x, h - 38, size, 32};
+        const bool over = hot({action}, b);
+        g.round(b, 8, over ? p.hover : p.surface);
+        g.text(title, b, 13, action == ResetConfig ? p.alert : p.active, true, DT_CENTER);
+    };
+    tool(ExportConfig, w - 294, 80, tr(L"导出配置", L"Export"));
+    tool(ImportConfig, w - 207, 80, tr(L"导入配置", L"Import"));
+    tool(ResetConfig, w - 120, 102, tr(L"恢复默认", L"Reset defaults"));
 }
 } // namespace st

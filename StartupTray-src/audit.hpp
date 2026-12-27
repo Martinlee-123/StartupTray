@@ -40,8 +40,10 @@ inline Str signatureLabel(const Entry& e, bool demo) {
         auto signer = provider && signerFor ? signerFor(provider, 0, FALSE, 0) : nullptr;
         if (signer && signer->csCertChain && signer->pasCertChain && signer->pasCertChain[0].pCert) {
             wchar_t publisher[384]{};
-            if (CertGetNameStringW(signer->pasCertChain[0].pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr,
-                                   publisher, 384) > 1)
+            static const auto readName =
+                systemExport<decltype(&CertGetNameStringW)>(cryptLibrary(), "CertGetNameStringW");
+            if (readName && readName(signer->pasCertChain[0].pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr,
+                                     publisher, 384) > 1)
                 result += L"\n      " + clean(publisher).substr(0, 180);
         }
     } else if (rc == TRUST_E_NOSIGNATURE)
@@ -197,9 +199,16 @@ struct Audit {
         return (it == samples.end() ? Usage{} : it->second).describe();
     }
     Str advice(const Entry& e, bool demo) const {
+        if (!e.state.known())
+            return tr(L"状态无法确认，请先在 Windows 启动设置核对",
+                      L"Check the unknown state in Windows Startup settings.");
         if (e.protectedItem() || !e.writable())
             return tr(L"保留当前设置，交由系统管理", L"Keep the current system settings");
-        if (healthOf(e, demo) == Health::Missing)
+        auto health = healthOf(e, demo);
+        if (health == Health::Unverified)
+            return tr(L"路径未核实，先查看文件位置与发布者",
+                      L"Verify the file location and publisher first.");
+        if (health == Health::Missing)
             return tr(L"请先确认是否已卸载，再考虑关闭", L"Confirm the app was removed before disabling");
         auto group = classify(e).group;
         if (group == System || group == Security || all(e.src))
@@ -209,7 +218,10 @@ struct Audit {
                       L"Multiple entries share this path. Compare their purposes.");
         if (!e.state.enabled())
             return tr(L"已关闭，无需调整", L"Already off");
-        if (group == Play || group == Media || group == Browser)
+        if (group == Play)
+            return tr(L"可按需打开游戏客户端，关闭自启动可能推迟更新",
+                      L"Launch on demand if game updates can wait.");
+        if (group == Media || group == Browser)
             return tr(L"不需要后台通知或更新时可考虑关闭",
                       L"Consider disabling if background updates can wait");
         if (group == Cloud || group == Social)

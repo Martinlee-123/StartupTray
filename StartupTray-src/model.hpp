@@ -350,7 +350,7 @@ struct Model {
     }
     void loadPinDetails() {
         std::set<Str> wanted(pins.ids.begin(), pins.ids.end());
-        identityCache.populate(db, &wanted);
+        identityCache.populate(db, &wanted, true);
     }
     void reload(bool justPins = false, bool light = false) {
         if (!demo) {

@@ -244,6 +244,8 @@ static void dragCard(Box source, Box dest, bool cancel = false) {
     CHECK(!app.dragging());
 }
 #include "classification_tests.hpp"
+#include "beta5_tests.hpp"
+#include "beta8_tests.hpp"
 static void ui() {
     seed(app.model);
     CHECK(createUI(GetModuleHandleW(nullptr)));
@@ -262,6 +264,8 @@ static void ui() {
         app.registered = false;
     }
     KillTimer(app.host, restoreTray);
+    iconCacheTests();
+    backgroundReadTests();
     // Deliver the same native callbacks to the app without relying on a live Explorer desktop.
     app.registered = true;
     for (UINT action : {UINT(WM_LBUTTONUP), UINT(NIN_SELECT), UINT(NIN_KEYSELECT)}) {
@@ -273,7 +277,7 @@ static void ui() {
         SendMessageW(app.host, trayMessage, 0, event);
         CHECK(!app.full && app.rows.size() == 4);
     }
-    frame(nullptr, 380, 345, 96, false);
+    quickCacheTests();
     click(Manage);
     CHECK(app.overview() && app.rows.size() == 4);
     frame(nullptr, 800, 620, 96, false);
@@ -444,6 +448,7 @@ static void ui() {
     historyUiTests();
     settingsTests();
     sampleSessionTests();
+    beta8Ui();
     featureTests();
     nextTests();
     regressionTests();
@@ -458,6 +463,9 @@ static void privateHive() {
     Str dir =
         Str(cwd) + L"\\fixture-" + to_wstring(GetCurrentProcessId()) + L"-" + to_wstring(GetTickCount64());
     CHECK(CreateDirectoryW(dir.c_str(), nullptr));
+    crashLogTests(dir);
+    updateTests();
+    configTests(dir);
     Str file = dir + L"\\fixture.hiv";
     testFolder = dir + L"\\Links";
     LONG load = RegLoadAppKeyW(file.c_str(), &testRoot, KEY_ALL_ACCESS, REG_PROCESS_APPKEY, 0);
@@ -475,6 +483,18 @@ static void privateHive() {
               0);
         const wchar_t command[] = L"\"C:\\Nonexistent\\Sample.exe\" -test";
         CHECK(RegSetValueExW(sample.h, L"Fixture", 0, REG_SZ, (const BYTE*)command, sizeof(command)) == 0);
+        {
+            Str longName(320, L'X'), longCmd(1600, L'y');
+            CHECK(!RegSetValueExW(sample.h, longName.c_str(), 0, REG_SZ,
+                                  reinterpret_cast<const BYTE*>(longCmd.c_str()),
+                                  DWORD((longCmd.size() + 1) * sizeof(wchar_t))));
+            Inventory large;
+            scanSource(large, User);
+            const auto* longItem = large.find(Entry{User, longName}.id());
+            CHECK(!large.incomplete && longItem && longItem->cmd == longCmd);
+            CHECK(!RegDeleteValueW(sample.h, longName.c_str()));
+            puts("PASS registry retry for a long value name and command.");
+        }
         // Real Win32 event delivery on isolated resources only.
         StartupWatcher watcher;
         std::set<Str> alerts;
@@ -567,6 +587,17 @@ static void privateHive() {
         localCache.populate(links);
         CHECK(linked.identity.product == L"StartupTray" && classify(linked).group == Utility);
         linked.name = link.name;
+        localCache.populate(links, nullptr, true);
+        CHECK(localCache.links.size() == 1);
+        auto& cached = localCache.links.at(link.cmd);
+        CHECK(!cached.content.empty());
+        cached.target = L"stale.exe";
+        cached.content[0] ^= 1;
+        localCache.populate(links, nullptr, true);
+        CHECK(lower(linked.identity.target) == lower(exePath()));
+        localCache.links.at(link.cmd).target = L"stale.exe";
+        localCache.populate(links);
+        CHECK(lower(linked.identity.target) == lower(exePath()));
         puts("PASS local shortcut target, embedded product information and metadata cache.");
         CHECK(m.addShortcut(nullptr, exePath()) == ERROR_ALREADY_EXISTS);
         m.db = links;
@@ -598,6 +629,11 @@ static void liveReadOnly() {
     for (int n : counts)
         std::printf(" %d", n);
     std::puts("");
+    for (const auto& warning : db.issues) {
+        auto pos = warning.find_last_of(L'(');
+        std::printf("Read-only scan warning mask %lu, code %ls\n", db.incomplete,
+                    pos == Str::npos ? L"unknown" : warning.c_str() + pos);
+    }
     int knownCount = 0, thumbs = 0;
     IconCache icons;
     for (auto& e : db.entries) {

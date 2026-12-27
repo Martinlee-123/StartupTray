@@ -313,6 +313,9 @@ static void liveBenchmark() {
         if (!i) {
             CHECK(app.cache.defer);
             auto pins = app.rows;
+            // Include the entire asynchronous read in the full-frame time.
+            if (app.pinRead.thread)
+                CHECK(WaitForSingleObject(app.pinRead.thread, 15000) == WAIT_OBJECT_0);
             MSG load{};
             CHECK(PeekMessageW(&load, app.host, Client::pinDetailsMessage, Client::pinDetailsMessage,
                                PM_REMOVE));

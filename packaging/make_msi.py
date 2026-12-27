@@ -58,7 +58,7 @@ def sql(db,query,values=(),read=False):
         close(view)
 def author(dest,src,tmp):
     if dest.exists(): raise FileExistsError(dest)
-    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.9.4'),('HelpPage','START.HTM|Start.html',None)]
+    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.10.8'),('HelpPage','START.HTM|Start.html',None)]
     ddf=tmp/'cab.ddf'
     ddf.write_text('\n'.join(['.OPTION EXPLICIT','.Set Cabinet=on','.Set Compress=on',
         '.Set CompressionType=MSZIP','.Set CabinetNameTemplate=payload.cab','.Set DiskDirectoryTemplate=.',
@@ -82,7 +82,7 @@ def author(dest,src,tmp):
     try:
         summary=u()
         check(msi.MsiGetSummaryInformationW(db,None,12,c.byref(summary)),'summary')
-        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.9 Beta 4'),
+        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.10 Beta 8'),
                         (4,'StartupTray'),(7,'x64;1033'),(9,'{'+str(uuid.uuid4()).upper()+'}'),(14,500),
                         (15,10),(18,'StartupTray Packaging'),(19,2)]:
             kind=30 if isinstance(val,str) else (2 if pid==1 else 3)
@@ -91,12 +91,19 @@ def author(dest,src,tmp):
         check(msi.MsiSummaryInfoPersist(summary),'persist summary')
         close(summary)
         table('Property','Property CHAR(72) NOT NULL,Value CHAR(0) NOT NULL LOCALIZABLE','Property',[
-            ('ProductCode','{8B4E0E3F-8AD1-4749-B8B6-F0D260380A17}'),
+            ('ProductCode','{5E6BCEA3-BB67-4E97-BD05-F1E3879A5B84}'),
             ('UpgradeCode','{9A58499E-C86F-4BF7-953B-632708E9421B}'),
-            ('ProductName','StartupTray 0.9.9 Beta 4 (x64)'),('Manufacturer','StartupTray'),
-            ('ProductLanguage','1033'),('ProductVersion','0.9.9.4'),('INSTALLLEVEL','1'),
+            ('ProductName','StartupTray 0.9.10 Beta 8 (x64)'),('Manufacturer','StartupTray'),
+            ('ProductLanguage','1033'),('ProductVersion','0.9.10'),('INSTALLLEVEL','1'),
+            ('SecureCustomProperties','ST_OLDER;ST_NEWER'),
             ('ARPNOMODIFY','1'),('MSIRESTARTMANAGERCONTROL','Disable'),('REBOOT','ReallySuppress')])
+        # Use the three-field MSI version. Detect newer versions without removing them.
+        upgrade='{9A58499E-C86F-4BF7-953B-632708E9421B}'
+        table('Upgrade','UpgradeCode CHAR(38) NOT NULL,VersionMin CHAR(20),VersionMax CHAR(20),Language CHAR(255),Attributes SHORT NOT NULL,Remove CHAR(255),ActionProperty CHAR(72) NOT NULL','UpgradeCode VersionMin VersionMax Language Attributes',[
+            (upgrade,None,'0.9.10',None,0,None,'ST_OLDER'),
+            (upgrade,'0.9.10',None,None,258,None,'ST_NEWER')])
         table('LaunchCondition','Condition CHAR(255) NOT NULL,Description CHAR(255) NOT NULL LOCALIZABLE','Condition',[
+            ('Installed OR NOT ST_NEWER','A newer or equal version is installed. Exit Setup.'),
             ('Installed OR (VersionNT64 AND NOT ALLUSERS)','Install for the current user on Windows x64.')])
         table('Directory','Directory CHAR(72) NOT NULL,Directory_Parent CHAR(72),DefaultDir CHAR(255) NOT NULL LOCALIZABLE','Directory',[
             ('TARGETDIR',None,'SourceDir'),('LocalAppDataFolder','TARGETDIR','.'),
@@ -120,16 +127,16 @@ def author(dest,src,tmp):
         table('RemoveFile','FileKey CHAR(72) NOT NULL,Component_ CHAR(72) NOT NULL,FileName CHAR(255) LOCALIZABLE,DirProperty CHAR(72) NOT NULL,InstallMode SHORT NOT NULL','FileKey',[
             ('RemoveAppDir','App',None,'INSTALLDIR',2)])
         seq='Action CHAR(72) NOT NULL,Condition CHAR(255),Sequence SHORT'
-        base=[('LaunchConditions',None,100),('CostInitialize',None,800),('FileCost',None,900),('CostFinalize',None,1000)]
+        base=[('FindRelatedProducts','NOT Installed',50),('LaunchConditions',None,100),('CostInitialize',None,800),('FileCost',None,900),('CostFinalize',None,1000)]
         table('InstallUISequence',seq,'Action',base+[('ExecuteAction',None,1300)])
-        table('InstallExecuteSequence',seq,'Action',base+[(s,None,n) for n,s in [
+        table('InstallExecuteSequence',seq,'Action',base+[('RemoveExistingProducts','ST_OLDER AND NOT Installed',1510)]+[(s,None,n) for n,s in [
             (1200,'InstallValidate'),(1500,'InstallInitialize'),(1600,'ProcessComponents'),
             (1800,'UnpublishFeatures'),(2600,'RemoveRegistryValues'),(3200,'RemoveShortcuts'),
             (3500,'RemoveFiles'),(3600,'RemoveFolders'),(3700,'CreateFolders'),(4000,'InstallFiles'),
             (4500,'CreateShortcuts'),(5000,'WriteRegistryValues'),(6000,'RegisterUser'),
             (6100,'RegisterProduct'),(6300,'PublishFeatures'),(6400,'PublishProduct'),(6600,'InstallFinalize')]])
-        table('AdminUISequence',seq,'Action',base[1:]+[('ExecuteAction',None,1300)])
-        table('AdminExecuteSequence',seq,'Action',base[1:]+[(s,None,n) for n,s in [
+        table('AdminUISequence',seq,'Action',base[2:]+[('ExecuteAction',None,1300)])
+        table('AdminExecuteSequence',seq,'Action',base[2:]+[(s,None,n) for n,s in [
             (1200,'InstallValidate'),(1500,'InstallInitialize'),(3900,'InstallAdminPackage'),
             (4000,'InstallFiles'),(6600,'InstallFinalize')]])
         check(msi.MsiDatabaseCommit(db),'commit')
@@ -143,7 +150,16 @@ def verify(dest,src,tmp):
         assert rows('SELECT @Directory_@, @Target@ FROM @Shortcut@')==[('ProgramMenuFolder','[#AppExe]')]
         assert rows('SELECT @FileName@ FROM @RemoveFile@')==[('',)]
         props=dict(rows('SELECT @Property@, @Value@ FROM @Property@'))
-        assert 'ALLUSERS' not in props
+        assert 'ALLUSERS' not in props and props['ProductVersion']=='0.9.10'
+        assert props['SecureCustomProperties']=='ST_OLDER;ST_NEWER'
+        assert set(rows('SELECT @UpgradeCode@, @VersionMin@, @VersionMax@, @Attributes@, @ActionProperty@ FROM @Upgrade@'))=={
+            (props['UpgradeCode'],'','0.9.10','0','ST_OLDER'),(props['UpgradeCode'],'0.9.10','','258','ST_NEWER')}
+        schedule={a:(b,int(c)) for a,b,c in rows('SELECT @Action@, @Condition@, @Sequence@ FROM @InstallExecuteSequence@')}
+        assert schedule['FindRelatedProducts'][1]<schedule['LaunchConditions'][1]
+        assert schedule['InstallInitialize'][1]<schedule['RemoveExistingProducts'][1]<schedule['ProcessComponents'][1]
+        assert schedule['RemoveExistingProducts'][0]=='ST_OLDER AND NOT Installed'
+        assert ('Installed OR NOT ST_NEWER',) in rows('SELECT @Condition@ FROM @LaunchCondition@')
+        print('PASS older product detection, transactional upgrade order and downgrade guard')
         steps={x[0] for x in rows('SELECT @Action@ FROM @InstallExecuteSequence@')}
         assert {'RemoveFiles','RemoveShortcuts','RemoveRegistryValues','InstallFiles','InstallFinalize'}<=steps
         blob,=sql(db,"SELECT @Data@ FROM @_Streams@ WHERE @Name@='payload.cab'",read='stream')
@@ -165,7 +181,7 @@ def check_cost(dest):
     h=u()
     check(msi.MsiOpenPackageExW(str(dest),1,c.byref(h)),'query package')
     try:
-        for action in ('LaunchConditions','CostInitialize','FileCost','CostFinalize'):
+        for action in ('FindRelatedProducts','LaunchConditions','CostInitialize','FileCost','CostFinalize'):
             check(msi.MsiDoActionW(h,action),action)
         buf=c.create_unicode_buffer(4096)
         n=u(len(buf))

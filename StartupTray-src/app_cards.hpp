@@ -35,7 +35,9 @@ inline void Screen::drawQuickHeader(Canvas& g, const Palette& p) {
     g.brand(25, 25, 35);
     g.text(tr(L"常用应用", L"Pinned apps"), {72, 17, w - 180, 27}, 16, p.ink, true);
     Str sub = tr(L"已开启 ", L"Enabled ") + to_wstring(on) + L" / " + to_wstring(rows.size());
-    if (preview())
+    if (cache.defer)
+        sub += tr(L"   ·   补充信息中…", L"   ·   Loading…");
+    else if (preview())
         sub += tr(L"    ·    演示模式", L"    ·    Demo");
     g.text(sub, {72, 43, w - 180, 21}, 12, p.muted);
     for (int k = 0; k < 2; ++k) {
@@ -107,9 +109,15 @@ inline void Screen::drawApp(Canvas& g, const Palette& p, int idx, int j, bool ho
     if (j)
         g.fill({66, y, width - 94, 1}, p.edge);
     control({Info, idx}, {16, y + 2, width - 105, rowH() - 4});
-    appImage(g, p, idx, 27, mid - 15, 30);
+    if (cache.defer) {
+        // Do not paint a guessed category icon while the shortcut is resolving.
+        g.round({27, mid - 15, 30, 30}, 8, p.soft);
+        g.text(e.display.substr(0, 1), {27, mid - 15, 30, 30}, 14, p.active, true, DT_CENTER);
+    } else
+        appImage(g, p, idx, 27, mid - 15, 30);
     g.text(friendlyName(e), {69, y + 3, width - 158, 23}, 14, p.ink, true);
-    g.text(model.labelFor(model.group(e)) + L"   ·   " + status, {69, y + 25, width - 158, 21}, 12, p.muted);
+    Str summary = cache.defer ? Str(status) : model.labelFor(model.group(e)) + L"   ·   " + status;
+    g.text(summary, {69, y + 25, width - 158, 21}, 12, p.muted);
     control({e.writable() ? Modify : Info, idx}, {cx - 33, mid - 20, 66, 40});
     if (e.writable())
         drawToggle(g, cx - 21, mid - 11, e, p, p.surface);

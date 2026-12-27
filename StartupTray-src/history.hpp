@@ -157,6 +157,10 @@ inline Str recoveryLabel(Recovery state, const Record& rec) {
         return tr(L"无法核对", L"Unavailable");
     }
 }
+inline HMODULE cryptLibrary() {
+    static const HMODULE lib = LoadLibraryExW(L"crypt32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return lib;
+}
 struct HistoryStore {
     static constexpr DWORD limit = 100, maxFile = 6 * 1024 * 1024, magic = 0x31485253;
     Str path;
@@ -165,10 +169,15 @@ struct HistoryStore {
     bool failed = false;
     static bool protect(const Bytes& in, Bytes& out, bool encrypt) {
         DATA_BLOB src{DWORD(in.size()), const_cast<BYTE*>(in.data())}, dest{};
-        BOOL ok = encrypt ? CryptProtectData(&src, L"StartupTray", nullptr, nullptr, nullptr,
-                                             CRYPTPROTECT_UI_FORBIDDEN, &dest)
-                          : CryptUnprotectData(&src, nullptr, nullptr, nullptr, nullptr,
-                                               CRYPTPROTECT_UI_FORBIDDEN, &dest);
+        static const auto seal =
+            systemExport<decltype(&CryptProtectData)>(cryptLibrary(), "CryptProtectData");
+        static const auto open =
+            systemExport<decltype(&CryptUnprotectData)>(cryptLibrary(), "CryptUnprotectData");
+        if (!seal || !open)
+            return false;
+        BOOL ok =
+            encrypt ? seal(&src, L"StartupTray", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &dest)
+                    : open(&src, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &dest);
         if (!ok)
             return false;
         if (dest.cbData > 0 && dest.cbData <= maxFile)

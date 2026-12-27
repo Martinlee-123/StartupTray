@@ -68,7 +68,10 @@ enum Action {
     ChooseAccent,
     ChooseDensity,
     ChooseGlass,
-    CheckRelease
+    CheckRelease,
+    ExportConfig,
+    ImportConfig,
+    ResetConfig
 };
 struct Target {
     Action act = None;
@@ -81,7 +84,43 @@ struct Region {
     Target t;
     Box rect;
 };
+// A single bounded quick-panel bitmap. Never retain a DC or a selected GDI object.
+struct QuickFrame {
+    HBITMAP image = nullptr;
+    vector<Str> key;
+    vector<Region> hits;
+    int y = 0, thumb = 0, span = 0;
+#ifdef STARTUPTRAY_TEST
+    unsigned reuses = 0;
+#endif
+    QuickFrame() = default;
+    QuickFrame(const QuickFrame&) = delete;
+    QuickFrame& operator=(const QuickFrame&) = delete;
+    ~QuickFrame() { clear(); }
+    void clear() {
+        if (image)
+            DeleteObject(image);
+        image = nullptr;
+        key.clear();
+        hits.clear();
+    }
+    bool copy(HDC dc, int w, int h, bool save) {
+        HDC mem = CreateCompatibleDC(dc);
+        if (!mem)
+            return false;
+        auto old = SelectObject(mem, image);
+        bool ok = false;
+        if (old) {
+            ok = BitBlt(save ? mem : dc, 0, 0, w, h, save ? dc : mem, 0, 0, SRCCOPY);
+            SelectObject(mem, old);
+        }
+        DeleteDC(mem);
+        return ok;
+    }
+};
 struct Screen {
+    QuickFrame snapshot;
+    static constexpr UINT_PTR expireQuick = 713;
     Model model;
     IconCache cache;
     HWND quick = nullptr, details = nullptr, edit = nullptr;
@@ -283,7 +322,7 @@ struct Screen {
         Palette p = theme(dark, preferences.value.accent);
         int backdrop = preferences.value.glass ? 2 : 1;
         if (details)
-            DwmSetWindowAttribute(details, 38, &backdrop, sizeof(backdrop));
+            setDwmAttribute(details, 38, &backdrop, sizeof(backdrop));
         if (quick && !motionAt) {
             auto style = GetWindowLongPtrW(quick, GWL_EXSTYLE);
             if (preferences.value.glass) {
@@ -298,9 +337,9 @@ struct Screen {
         editBrush = CreateSolidBrush(p.surface);
         BOOL val = dark;
         if (details)
-            DwmSetWindowAttribute(details, 20, &val, sizeof(val));
+            setDwmAttribute(details, 20, &val, sizeof(val));
         if (quick)
-            DwmSetWindowAttribute(quick, 20, &val, sizeof(val));
+            setDwmAttribute(quick, 20, &val, sizeof(val));
         if (edit)
             InvalidateRect(edit, nullptr, TRUE);
         invalidate();
@@ -401,7 +440,84 @@ struct Screen {
                preferences.backupFailed || alertError || model.journal.failed || model.pinError ||
                model.categoryError || !model.db.issues.empty();
     }
+    // Build the key from current presentation data, never from the previous inventory.
+    // Keep icons validated and restore hit regions together with their pixels.
     void paint(Canvas& g) {
+        BITMAP bmp{};
+        if (full || cache.defer || rail || (motionAt && !motionItem.empty()) || drag >= 0 ||
+            hover.act != None || pressed.act != None || focus.act != None || !note.empty() || fail ||
+            rows.size() > 64 || !GetObjectW(GetCurrentObject(g.dc, OBJ_BITMAP), sizeof(bmp), &bmp) ||
+            bmp.bmWidth <= 0 || bmp.bmHeight <= 0 || 1LL * bmp.bmWidth * bmp.bmHeight > 524288) {
+            paintContent(g);
+            return;
+        }
+        offset = std::clamp(offset, 0, maxOffset());
+        vector<Str> key;
+        auto add = [&](int v) { key.push_back(to_wstring(v)); };
+        add(bmp.bmWidth);
+        add(bmp.bmHeight);
+        add(bmp.bmBitsPixel);
+        add(width);
+        add(height);
+        add(g.dpi);
+        add(dark);
+        add(preferences.value.accent);
+        add(useEnglish);
+        add(useTraditional);
+        add(preview());
+        add(firstUse);
+        add(!model.history.empty());
+        add(partial());
+        add(!model.db.issues.empty());
+        add(model.journal.failed);
+        add(preferences.failed || alertError);
+        add(offset);
+        add(page);
+        add(int(rows.size()));
+        int enabled = 0;
+        for (int idx : rows)
+            enabled += model.db.entries[idx].state.enabled();
+        add(enabled);
+        for (int j = offset; j < std::min(int(rows.size()), offset + page); ++j) {
+            int idx = rows[j];
+            const auto& e = model.db.entries[idx];
+            add(idx);
+            key.push_back(e.id());
+            key.push_back(friendlyName(e));
+            int group = model.group(e);
+            add(group);
+            key.push_back(model.labelFor(group));
+            add(e.state.known());
+            add(e.state.enabled());
+            add(e.writable());
+            const auto* delay = delays.get(e.id());
+            add(delay ? (delay->after == e.state ? 1 : 2) : 0);
+            key.push_back(to_wstring(cache.get(e, model.demo).serial));
+        }
+        int w = bmp.bmWidth, h = bmp.bmHeight;
+        if (snapshot.image && snapshot.key == key && snapshot.copy(g.dc, w, h, false)) {
+            regions = snapshot.hits;
+            scrollY = snapshot.y;
+            scrollH = snapshot.thumb;
+            scrollSpan = snapshot.span;
+#ifdef STARTUPTRAY_TEST
+            ++snapshot.reuses;
+#endif
+            return;
+        }
+        snapshot.clear();
+        paintContent(g);
+        snapshot.image = CreateCompatibleBitmap(g.dc, w, h);
+        if (snapshot.image && snapshot.copy(g.dc, w, h, true)) {
+            snapshot.key = std::move(key);
+            snapshot.hits = regions;
+            snapshot.y = scrollY;
+            snapshot.thumb = scrollH;
+            snapshot.span = scrollSpan;
+        } else
+            snapshot.clear();
+    }
+    void paintContent(Canvas& g) {
         struct FrameClock {
             ULONGLONG& t;
             ~FrameClock() { t = 0; }
@@ -455,9 +571,15 @@ struct Screen {
                             ? tr(L"未检测到可显示的启动项", L"No startup apps found")
                             : tr(L"没有匹配的启动项", L"No matching apps"))
                      : tr(L"可在详细管理中固定常用应用", L"Pin apps from the manager to see them here");
-            if (overview())
+            if (overview() && !model.db.issues.empty() && model.db.entries.empty())
+                g.text(tr(L"启动来源未读取完整，按 F5 重试", L"Incomplete scan. Press F5 to retry."),
+                       {18, start, w - 36, rh}, 14, p.alert, false, DT_CENTER);
+            else if (overview())
                 g.text(tr(L"在分类中点击图钉，添加常用应用", L"Select a pin on an app card to add it here"),
                        {18, start, w - 36, rh}, 14, p.muted, false, DT_CENTER);
+            else if (!full && !model.db.issues.empty())
+                g.text(tr(L"部分来源未读取，点右上角刷新", L"Incomplete scan. Select Refresh."),
+                       {18, start, w - 36, b - start}, 14, p.alert, false, DT_CENTER);
             else
                 g.text(blank, {18, start, w - 36, b - start}, 14, p.muted, false, DT_CENTER);
         }

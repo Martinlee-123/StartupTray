@@ -1,8 +1,19 @@
 #include "controller.hpp"
 #include "demo.hpp"
+#include "diagnostics.hpp"
 
 namespace st {
 Client app;
+struct CommonControls {
+    HMODULE lib = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    decltype(&InitCommonControlsEx) init = systemExport<decltype(init)>(lib, "InitCommonControlsEx");
+    decltype(&SetWindowSubclass) subclass = systemExport<decltype(subclass)>(lib, "SetWindowSubclass");
+    decltype(&DefSubclassProc) next = systemExport<decltype(next)>(lib, "DefSubclassProc");
+};
+CommonControls& controls() {
+    static CommonControls api;
+    return api;
+}
 
 LRESULT CALLBACK editProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
     if (msg == WM_KEYDOWN && (w == 'H' || w == 'L' || w == 'T' || w == VK_OEM_COMMA) &&
@@ -25,7 +36,7 @@ LRESULT CALLBACK editProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWO
         return 0;
     if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS)
         app.invalidate();
-    return DefSubclassProc(hwnd, msg, w, l);
+    return controls().next(hwnd, msg, w, l);
 }
 
 void render(HWND wnd, HDC out) {
@@ -312,8 +323,11 @@ LRESULT CALLBACK receiver(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case showMessage:
         app.show(w != 0 || !app.registered);
         return 0;
+    case WM_DISPLAYCHANGE:
+    case WM_FONTCHANGE:
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
+        app.snapshot.clear();
         app.applyTheme(app.night());
         return 0;
     case WM_HOTKEY:
@@ -325,6 +339,20 @@ LRESULT CALLBACK receiver(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_TIMER:
+        if (w == UpdateCheck::timer) {
+            app.checkFinished();
+            return 0;
+        }
+        if (w == Client::pinPoll) {
+            KillTimer(h, Client::pinPoll);
+            app.finishPinDetails();
+            return 0;
+        }
+        if (w == Screen::expireQuick) {
+            KillTimer(h, Screen::expireQuick);
+            app.snapshot.clear();
+            return 0;
+        }
         if (w == Screen::motionId) {
             if (app.progress() >= 1)
                 app.finishMotion();
@@ -414,12 +442,13 @@ bool ensurePanels(bool detailed) {
                             WS_POPUP | WS_BORDER, 0, 0, 382, 340, nullptr, nullptr, inst, nullptr);
         if (!app.quick)
             return false;
-        DwmSetWindowAttribute(app.quick, 33, &radius, sizeof(radius));
+        setDwmAttribute(app.quick, 33, &radius, sizeof(radius));
     }
     if (!detailed)
         return true;
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_STANDARD_CLASSES | ICC_HOTKEY_CLASS};
-    InitCommonControlsEx(&icc);
+    if (!controls().init || !controls().subclass || !controls().next || !controls().init(&icc))
+        return false;
     POINT cur = {};
     GetCursorPos(&cur);
     auto m = MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST);
@@ -431,18 +460,19 @@ bool ensurePanels(bool detailed) {
     int height = std::min<int>(MulDiv(824, d, 96), a.bottom - a.top - 24);
     app.details =
         CreateWindowExW(WS_EX_APPWINDOW, className,
-                        tr(L"StartupTray Beta 4   ·   详细管理", L"StartupTray Beta 4   ·   Startup apps"),
+                        tr(L"StartupTray Beta 8   ·   详细管理", L"StartupTray Beta 8   ·   Startup apps"),
                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, (a.right + a.left - width) / 2,
                         (a.top + a.bottom - height) / 2, width, height, nullptr, nullptr, inst, nullptr);
     if (!app.quick || !app.details)
         return false;
-    DwmSetWindowAttribute(app.details, 33, &radius, sizeof(radius));
+    setDwmAttribute(app.details, 33, &radius, sizeof(radius));
     app.applyTheme(app.night());
     app.edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP, 0, 0, 5,
                                20, app.details, HMENU(18), inst, nullptr);
     if (!app.edit)
         return false;
-    SetWindowSubclass(app.edit, editProc, 1, 0);
+    if (!controls().subclass(app.edit, editProc, 1, 0))
+        return false;
     SendMessageW(app.edit, EM_SETLIMITTEXT, 512, 0);
     SendMessageW(app.edit, EM_SETCUEBANNER, TRUE,
                  LPARAM(tr(L"搜索应用、路径或来源", L"Search apps, paths or sources")));
@@ -451,6 +481,8 @@ bool ensurePanels(bool detailed) {
     return true;
 }
 void destroyUI() {
+    app.pinRead.discard();
+    app.updateCheck.close();
     app.hotkey.stop();
     if (app.registered)
         Shell_NotifyIconW(NIM_DELETE, &app.tray);
@@ -464,6 +496,7 @@ void destroyUI() {
         DeleteObject(app.editFont);
     if (app.editBrush)
         DeleteObject(app.editBrush);
+    app.snapshot.clear();
     app.cache.images.clear();
     if (panelToken) {
         Gdiplus::GdiplusShutdown(panelToken);
@@ -503,7 +536,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         bool oldVersion = false;
         for (int k = 0; k < 20; k++) {
             if (HWND prev = FindWindowW(hostName, appName)) {
-                if (!GetPropW(prev, L"StartupTray.Guided4")) {
+                if (!GetPropW(prev, L"StartupTray.Beta8")) {
                     oldVersion = true;
                     break;
                 }
@@ -530,6 +563,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
             return 0;
     }
     if (!preview) {
+        CrashLog::install();
         app.model.journal.start();
         app.model.pins.start();
         app.model.pinError = !app.model.pins.load();
@@ -558,6 +592,8 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         SetPropW(app.host, L"StartupTray.AutoGroups", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Recovery", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Guided4", reinterpret_cast<HANDLE>(1));
+        SetPropW(app.host, L"StartupTray.Fast5", reinterpret_cast<HANDLE>(1));
+        SetPropW(app.host, L"StartupTray.Beta8", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Visual3", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Activity", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Toolbox", reinterpret_cast<HANDLE>(1));

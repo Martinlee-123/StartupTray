@@ -2,6 +2,8 @@
 #include "view.hpp"
 #include "watch.hpp"
 #include "category_ui.hpp"
+#include "transfer.hpp"
+#include "release_check.hpp"
 
 namespace st {
 constexpr UINT trayMessage = WM_APP + 11, showMessage = WM_APP + 12;
@@ -80,6 +82,14 @@ struct Client : Screen {
     void delayMenu(int i);
     void deskAction(Target t);
     SavedNames alertPreference;
+    PortableConfig config() const {
+        return {preferences.value, simple, reminders, model.pins.ids, model.assignments.ids};
+    }
+    bool applyConfig(const PortableConfig& next);
+    void transferConfig(Action action);
+    UpdateCheck updateCheck;
+    void checkVersion();
+    void checkFinished();
     bool loadAlerts(Str file = {}) {
         alertPreference = {};
         if (file.empty())
@@ -95,10 +105,10 @@ struct Client : Screen {
         useEnglish = preferences.value.english();
         useTraditional = preferences.value.traditional();
         SetWindowTextW(quick, tr(L"开机自启动", L"StartupTray"));
-        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 4   ·   演示模式（仅示例）",
-                                               L"StartupTray Beta 4   ·   Demo (sample data)")
-                                          : tr(L"StartupTray Beta 4   ·   详细管理",
-                                               L"StartupTray Beta 4   ·   Startup apps"));
+        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 8   ·   演示模式（仅示例）",
+                                               L"StartupTray Beta 8   ·   Demo (sample data)")
+                                          : tr(L"StartupTray Beta 8   ·   详细管理",
+                                               L"StartupTray Beta 8   ·   Startup apps"));
         SendMessageW(edit, EM_SETCUEBANNER, TRUE, LPARAM(tr(L"搜索应用或路径", L"Search apps or paths")));
         resetEditFont();
         wcscpy_s(tray.szTip, tr(L"StartupTray · 开机自启动", L"StartupTray · Startup apps"));
@@ -245,22 +255,106 @@ struct Client : Screen {
     // Show names and live approval states before reading executable resources on first open.
     // Finishing the pass never reorders the scanned entries or changes a pressed target.
     static constexpr UINT pinDetailsMessage = WM_APP + 13;
-    bool initialQuick = true;
-    void finishPinDetails() {
-        if (!cache.defer)
-            return;
-        cache.defer = false;
-        if (!full && !model.demo) {
-            model.loadPinDetails();
-            invalidate();
+    // One worker for the very first quick panel. Only copied pins cross the thread boundary.
+    // The UI owns the live inventory; the worker never touches controls or startup settings.
+    static constexpr UINT_PTR pinPoll = 714;
+    struct PinRead {
+        struct Job {
+            HWND owner = nullptr;
+            Inventory pins;
+            IdentityCache metadata;
+            bool ok = false;
+        };
+        using State = std::shared_ptr<Job>;
+        State state;
+        HANDLE thread = nullptr;
+        ULONGLONG started = 0;
+        PinRead() = default;
+        PinRead(const PinRead&) = delete;
+        static DWORD WINAPI run(void* arg) {
+            std::unique_ptr<State> keep(static_cast<State*>(arg));
+            auto& job = **keep;
+            if (SUCCEEDED(OleInitialize(nullptr))) {
+                try {
+                    job.metadata.populate(job.pins, nullptr, true);
+                    job.ok = true;
+                } catch (...) {
+                    job.ok = false;
+                }
+                OleUninitialize();
+            }
+            PostMessageW(job.owner, pinDetailsMessage, 0, 0);
+            return 0;
         }
+        void start(HWND host, const Model& model) {
+            discard();
+            if (!host || model.pins.ids.empty() || model.pins.ids.size() > 32)
+                return;
+            state = std::make_shared<Job>();
+            state->owner = host;
+            for (const auto& e : model.db.entries)
+                if (model.pins.has(e))
+                    state->pins.entries.push_back(e);
+            if (state->pins.entries.empty())
+                return;
+            auto transfer = new State(state);
+            started = GetTickCount64();
+            thread = CreateThread(nullptr, 0, run, transfer, 0, nullptr);
+            if (!thread)
+                delete transfer;
+        }
+        void discard() {
+            if (thread)
+                CloseHandle(thread);
+            thread = nullptr;
+            state.reset();
+        }
+        // The worker retains its own snapshot when a refresh supersedes it or the user exits.
+        bool finish(Model* model) {
+            if (thread && WaitForSingleObject(thread, 0) == WAIT_TIMEOUT)
+                return false;
+            if (model && state && state->ok) {
+                for (auto& item : model->db.entries) {
+                    if (auto src = state->pins.find(item.id()); src && src->sameSource(item))
+                        item.identity = src->identity;
+                }
+                model->identityCache = std::move(state->metadata);
+            } else if (model && !thread)
+                model->loadPinDetails();
+            discard();
+            return true;
+        }
+        ~PinRead() { discard(); }
+    } pinRead;
+    bool initialQuick = true;
+    bool finishPinDetails() {
+        if (!cache.defer)
+            return true;
+        if (!pinRead.finish(!full && !model.demo ? &model : nullptr)) {
+            if (GetTickCount64() - pinRead.started < 6000) {
+                SetTimer(host, pinPoll, 30, nullptr);
+                return false;
+            }
+            pinRead.discard();
+            notify(tr(L"应用信息读取超时，按 F5 重试", L"App details timed out. Press F5 to retry."), true);
+        }
+        KillTimer(host, pinPoll);
+        cache.defer = false;
+        invalidate();
+        return true;
     }
     void read(bool clear = false, bool light = false) {
         if (clear)
             offset = 0;
-        cache.images.clear();
+        if (pinRead.state)
+            pinRead.discard();
+        if (host)
+            KillTimer(host, pinPoll);
+        ++cache.scan;
         cache.defer = light && !full && !model.demo;
         model.reload(!full, cache.defer);
+        if (cache.defer)
+            pinRead.start(host, model);
         observe(model.db);
         updateRows();
     }
@@ -367,7 +461,9 @@ struct Client : Screen {
         }
         ShowWindow(current(), SW_HIDE);
         profiles.plan.clear();
-        cache.images.clear();
+        cache.trim(8);
+        if (snapshot.image && !SetTimer(host, expireQuick, 20000, nullptr))
+            snapshot.clear();
         hover = {};
         focus = {};
         pressed = {};
@@ -413,6 +509,10 @@ struct Client : Screen {
             return;
         if (motionAt)
             finishMotion();
+        // On the first tray click, overlap metadata I/O with creation of the drawing surface.
+        const bool cold = !quick && !detailed && !full && initialQuick && !model.demo;
+        if (cold)
+            read(true, true);
         if (!ensurePanels(detailed)) {
             MessageBoxW(host,
                         tr(L"无法打开面板，请退出并重新启动。",
@@ -426,8 +526,11 @@ struct Client : Screen {
         showing = true;
         if (full != detailed) {
             ShowWindow(current(), SW_HIDE);
-            cache.images.clear();
+            cache.trim(8);
         }
+        KillTimer(host, expireQuick);
+        if (detailed)
+            snapshot.clear();
         full = detailed;
         if (full) {
             section = home;
@@ -437,7 +540,8 @@ struct Client : Screen {
                 SetWindowTextW(edit, L"");
         }
         HWND wnd = current();
-        read(true, initialQuick && !full);
+        if (!cold)
+            read(true, initialQuick && !full);
         if (!full)
             initialQuick = false;
         applyTheme(night());
@@ -467,7 +571,9 @@ struct Client : Screen {
         invalidate();
         UpdateWindow(wnd);
         showing = false;
-        if (cache.defer && !PostMessageW(host, pinDetailsMessage, 0, 0))
+        if (pinRead.thread)
+            SetTimer(host, pinPoll, 300, nullptr);
+        if (cache.defer && !pinRead.thread && !PostMessageW(host, pinDetailsMessage, 0, 0))
             finishPinDetails();
     }
     void goSettings() {
@@ -657,6 +763,29 @@ struct Client : Screen {
             }
         }
     }
+    bool fileAvailable(const Entry& e) const {
+        return !model.demo && healthOf(e, false) == Health::Present && extension(appPath(e)) == L".exe";
+    }
+    bool fileAction(const Entry& e, bool properties) {
+        if (!fileAvailable(e))
+            return false;
+        Str path = appPath(e);
+        if (properties) {
+            SHELLEXECUTEINFOW info{sizeof(info)};
+            info.hwnd = details;
+            info.fMask = SEE_MASK_INVOKEIDLIST | SEE_MASK_FLAG_NO_UI;
+            info.lpVerb = L"properties";
+            info.lpFile = path.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            return ShellExecuteExW(&info);
+        }
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        if (FAILED(SHParseDisplayName(path.c_str(), nullptr, &pidl, 0, nullptr)))
+            return false;
+        HRESULT result = SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+        CoTaskMemFree(pidl);
+        return SUCCEEDED(result);
+    }
     void editGroup(int index, POINT point) {
         if (!full || busy || index < 0 || index >= int(model.db.entries.size()))
             return;
@@ -666,6 +795,14 @@ struct Client : Screen {
         if (!pick)
             return;
         busy = true;
+        AppendMenuW(pick, MF_STRING, 202, tr(L"建议与应用详情", L"Advice and app details"));
+        AppendMenuW(pick, MF_STRING, 203,
+                    model.pins.has(entry) ? tr(L"取消置顶", L"Unpin")
+                                          : tr(L"置顶到快捷面板", L"Pin to quick panel"));
+        UINT flags = MF_STRING | (fileAvailable(entry) ? 0 : MF_GRAYED);
+        AppendMenuW(pick, flags, 204, tr(L"打开文件所在位置", L"Open file location"));
+        AppendMenuW(pick, flags, 205, tr(L"文件属性", L"File properties"));
+        AppendMenuW(pick, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(pick, MF_STRING | MF_GRAYED, 0, tr(L"移动到分类", L"Move to category"));
         appendGroupMenu(pick, model, 100, currentGroup);
         AppendMenuW(pick, MF_SEPARATOR, 0, nullptr);
@@ -676,6 +813,19 @@ struct Client : Screen {
         int cmd = TrackPopupMenu(pick, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, 0,
                                  details, nullptr);
         DestroyMenu(pick);
+        if (cmd == 202 || cmd == 203) {
+            busy = false;
+            if (index < int(model.db.entries.size()) && entry.sameSource(model.db.entries[index]))
+                act({cmd == 202 ? Info : PinIt, index});
+            return;
+        }
+        if (cmd == 204 || cmd == 205) {
+            if (!fileAction(entry, cmd == 205))
+                notify(tr(L"无法访问目标文件，请刷新后重试", L"File unavailable. Refresh and try again."),
+                       true);
+            busy = false;
+            return;
+        }
         if (cmd == 201) {
             busy = false;
             nameDialog(-1, &entry);
@@ -801,11 +951,11 @@ struct Client : Screen {
                 tr(L"演示模式使用示例数据。修改仅在本窗口生效，退出演示即清空。不会扫描或修改实际启动项。",
                    L"This demo uses samples. Changes are held in memory until the window closes. Real "
                    L"startup items are never scanned or modified."),
-                L"StartupTray   0.9.9 Beta 4", MB_ICONINFORMATION | MB_OK);
+                L"StartupTray   0.9.10 Beta 8", MB_ICONINFORMATION | MB_OK);
             return;
         }
-        Str msg = tr(L"StartupTray   0.9.9 Beta 4\n\n本次检测到 ",
-                     L"StartupTray   0.9.9 Beta 4\n\nStartup items found  ") +
+        Str msg = tr(L"StartupTray   0.9.10 Beta 8\n\n本次检测到 ",
+                     L"StartupTray   0.9.10 Beta 8\n\nStartup items found  ") +
                   to_wstring(model.db.entries.size()) + tr(L" 项。\n", L".\n");
         msg += tr(L"离线词库含 ", L"Offline catalog  ") + to_wstring(dictionary().programs.size()) +
                tr(L" 条软件及产品系列记录。\n右键分类可改名，右键应用可调整分类。分类不代表安全验证。\n",
@@ -851,6 +1001,10 @@ struct Client : Screen {
             for (const auto& problem : model.db.issues)
                 msg += problem + L"\n";
         }
+        if (model.db.denied)
+            msg +=
+                tr(L"有来源拒绝访问，列表可能不完整。请在 Windows 设置 → 应用 → 启动中核对，再按 F5 重试。\n",
+                   L"Access was denied. Check Windows Settings > Apps > Startup, then press F5 to retry.\n");
         if (incidentCount)
             msg += tr(L"\n检测到未完成的写入，请在操作历史中核对待确认项。\n",
                       L"\nInterrupted writes detected. Check pending items in History.\n");
@@ -890,8 +1044,11 @@ struct Client : Screen {
             replayTour();
             return;
         }
-        if (cache.defer && (t.act == Info || t.act == PinIt || t.act == Modify || t.act == Undo))
-            finishPinDetails();
+        if (cache.defer && (t.act == Info || t.act == PinIt || t.act == Modify || t.act == Undo) &&
+            !finishPinDetails()) {
+            notify(tr(L"正在读取应用信息，请稍后再点", L"Loading app details. Try again shortly."));
+            return;
+        }
         if (t.act == Hide) {
             hide();
             return;
@@ -933,6 +1090,11 @@ struct Client : Screen {
         if (t.act == ShowFiltered && overview() && t.i >= Model::All && t.i <= Model::Off) {
             act({OpenGroup, allApps});
             act({Filter, t.i});
+            return;
+        }
+        if (t.act == ExportConfig || t.act == ImportConfig || t.act == ResetConfig) {
+            if (showingSettings())
+                transferConfig(t.act);
             return;
         }
         if (t.act >= SetHotkey) {
@@ -1050,6 +1212,10 @@ struct Client : Screen {
             return;
         }
         if (t.act == Refresh) {
+            snapshot.clear();
+            cache.images.clear();
+            model.identityCache.links.clear();
+            model.identityCache.files.clear();
             if (preferences.failed && !model.demo && preferences.load()) {
                 localize();
                 applyTheme(night());
@@ -1363,3 +1529,5 @@ struct Client : Screen {
 } // namespace st
 
 #include "desk_actions.hpp"
+
+#include "config_actions.hpp"

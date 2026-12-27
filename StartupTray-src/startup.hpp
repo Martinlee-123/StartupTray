@@ -76,6 +76,14 @@ template <typename T> inline T systemExport(HMODULE module, const char* name) {
     }
     return proc;
 }
+// Do not load UI-only libraries into a tray-only session.
+inline void setDwmAttribute(HWND hwnd, DWORD attr, const void* value, DWORD size) {
+    using Fn = HRESULT(WINAPI*)(HWND, DWORD, const void*, DWORD);
+    static const auto set = systemExport<Fn>(
+        LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmSetWindowAttribute");
+    if (set)
+        set(hwnd, attr, value, size);
+}
 constexpr wchar_t appName[] = L"StartupTray";
 constexpr wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t approved[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\";
@@ -323,7 +331,7 @@ struct Entry {
 struct Inventory {
     vector<Entry> entries;
     vector<Str> issues;
-    DWORD incomplete = 0;
+    DWORD incomplete = 0, denied = 0;
     const Entry* find(const Str& id) const {
         for (const auto& x : entries)
             if (x.id() == id)
@@ -343,6 +351,8 @@ inline Str fileStamp(const Str& path) {
 inline void scanSource(Inventory& out, Source src) {
     auto issue = [&](LONG e) {
         out.incomplete |= 1u << src;
+        if (e == ERROR_ACCESS_DENIED)
+            out.denied |= 1u << src;
         out.issues.push_back(label(src) + L"  (" + to_wstring(e) + L")");
     };
     auto add = [&](Entry a) {
@@ -395,10 +405,22 @@ inline void scanSource(Inventory& out, Source src) {
         issue(err);
         return;
     }
-    vector<wchar_t> name(16384), buf(32769);
+    // Use small buffers for ordinary values, then retry the same index at the original limits.
+    vector<wchar_t> name(256), buf(1025);
     for (DWORD i = 0;; ++i) {
-        DWORD n = DWORD(name.size()), sz = 65536, ty = 0;
-        err = RegEnumValueW(k.h, i, name.data(), &n, nullptr, &ty, reinterpret_cast<BYTE*>(buf.data()), &sz);
+        DWORD n, sz, ty = 0;
+        auto readValue = [&]() {
+            n = DWORD(name.size());
+            sz = DWORD((buf.size() - 1) * sizeof(wchar_t));
+            return RegEnumValueW(k.h, i, name.data(), &n, nullptr, &ty, reinterpret_cast<BYTE*>(buf.data()),
+                                 &sz);
+        };
+        err = readValue();
+        if (err == ERROR_MORE_DATA && name.size() < 16384) {
+            name.resize(16384);
+            buf.resize(32769);
+            err = readValue();
+        }
         if (err == ERROR_NO_MORE_ITEMS)
             break;
         if (err == ERROR_MORE_DATA) {

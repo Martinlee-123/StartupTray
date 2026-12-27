@@ -210,19 +210,7 @@ inline void Client::deskAction(Target t) {
         return;
     }
     if (t.act == CheckRelease && showingSettings()) {
-        busy = true;
-        MessageBoxW(current(),
-                    tr(L"StartupTray 0.9.9 Beta 4 · Windows "
-                       L"x64\n\n本版新增分步引导。按 F1 可重看。按 Ctrl+L "
-                       L"查看变动。\n\n当前没有公开更新源，不会联网检查或自动安装。此测试版未签名。升级前请在"
-                       L"托盘菜单中退出旧版。",
-                       L"StartupTray 0.9.9 Beta 4 · Windows x64\n\nThis build adds a guided tour. "
-                       L"Press F1 to replay it. Press Ctrl+L for activity.\n\nNo "
-                       L"update service is "
-                       L"configured. This unsigned build does not check online or install updates. Exit the "
-                       L"previous version from the tray before upgrading."),
-                    tr(L"版本与更新", L"Version and updates"), MB_OK | MB_ICONINFORMATION);
-        busy = false;
+        checkVersion();
         return;
     }
     if (t.act == SetHotkey) {

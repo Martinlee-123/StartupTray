@@ -3,13 +3,13 @@ import base64, hashlib, subprocess, sys, tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from make_msi import author,verify
-prefix='StartupTray-v0.9.9-Beta4-'
+prefix='StartupTray-v0.9.10-Beta8-'
 here=Path(__file__).resolve().parent
 def sha(b): return hashlib.sha256(b).hexdigest()
 def pack(path,items):
     with ZipFile(path,'x',compression=ZIP_DEFLATED) as z:
         for key,data in sorted(items.items()):
-            meta=ZipInfo(key,(2026,12,27,0,0,0))
+            meta=ZipInfo(key,(2026,12,28,0,0,0))
             meta.compress_type=ZIP_DEFLATED
             meta.create_system=0
             meta.external_attr=32
