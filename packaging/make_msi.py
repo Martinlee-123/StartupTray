@@ -58,7 +58,7 @@ def sql(db,query,values=(),read=False):
         close(view)
 def author(dest,src,tmp):
     if dest.exists(): raise FileExistsError(dest)
-    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.9.3'),('HelpPage','START.HTM|Start.html',None)]
+    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.9.4'),('HelpPage','START.HTM|Start.html',None)]
     ddf=tmp/'cab.ddf'
     ddf.write_text('\n'.join(['.OPTION EXPLICIT','.Set Cabinet=on','.Set Compress=on',
         '.Set CompressionType=MSZIP','.Set CabinetNameTemplate=payload.cab','.Set DiskDirectoryTemplate=.',
@@ -82,7 +82,7 @@ def author(dest,src,tmp):
     try:
         summary=u()
         check(msi.MsiGetSummaryInformationW(db,None,12,c.byref(summary)),'summary')
-        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.9 Beta 3'),
+        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.9 Beta 4'),
                         (4,'StartupTray'),(7,'x64;1033'),(9,'{'+str(uuid.uuid4()).upper()+'}'),(14,500),
                         (15,10),(18,'StartupTray Packaging'),(19,2)]:
             kind=30 if isinstance(val,str) else (2 if pid==1 else 3)
@@ -91,10 +91,10 @@ def author(dest,src,tmp):
         check(msi.MsiSummaryInfoPersist(summary),'persist summary')
         close(summary)
         table('Property','Property CHAR(72) NOT NULL,Value CHAR(0) NOT NULL LOCALIZABLE','Property',[
-            ('ProductCode','{08E3BACD-FDDE-4CB6-A1C8-F6FFF53F1BBC}'),
+            ('ProductCode','{8B4E0E3F-8AD1-4749-B8B6-F0D260380A17}'),
             ('UpgradeCode','{9A58499E-C86F-4BF7-953B-632708E9421B}'),
-            ('ProductName','StartupTray 0.9.9 Beta 3 (x64)'),('Manufacturer','StartupTray'),
-            ('ProductLanguage','1033'),('ProductVersion','0.9.9.3'),('INSTALLLEVEL','1'),
+            ('ProductName','StartupTray 0.9.9 Beta 4 (x64)'),('Manufacturer','StartupTray'),
+            ('ProductLanguage','1033'),('ProductVersion','0.9.9.4'),('INSTALLLEVEL','1'),
             ('ARPNOMODIFY','1'),('MSIRESTARTMANAGERCONTROL','Disable'),('REBOOT','ReallySuppress')])
         table('LaunchCondition','Condition CHAR(255) NOT NULL,Description CHAR(255) NOT NULL LOCALIZABLE','Condition',[
             ('Installed OR (VersionNT64 AND NOT ALLUSERS)','Install for the current user on Windows x64.')])

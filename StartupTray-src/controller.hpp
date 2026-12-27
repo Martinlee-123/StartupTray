@@ -95,10 +95,10 @@ struct Client : Screen {
         useEnglish = preferences.value.english();
         useTraditional = preferences.value.traditional();
         SetWindowTextW(quick, tr(L"开机自启动", L"StartupTray"));
-        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 3   ·   演示模式（仅示例）",
-                                               L"StartupTray Beta 3   ·   Demo (sample data)")
-                                          : tr(L"StartupTray Beta 3   ·   详细管理",
-                                               L"StartupTray Beta 3   ·   Startup apps"));
+        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 4   ·   演示模式（仅示例）",
+                                               L"StartupTray Beta 4   ·   Demo (sample data)")
+                                          : tr(L"StartupTray Beta 4   ·   详细管理",
+                                               L"StartupTray Beta 4   ·   Startup apps"));
         SendMessageW(edit, EM_SETCUEBANNER, TRUE, LPARAM(tr(L"搜索应用或路径", L"Search apps or paths")));
         resetEditFont();
         wcscpy_s(tray.szTip, tr(L"StartupTray · 开机自启动", L"StartupTray · Startup apps"));
@@ -285,7 +285,79 @@ struct Client : Screen {
             KillTimer(host, restoreTray);
         return registered;
     }
+    void endTour(bool remember) {
+        tourStep = -1;
+        bool failed = false;
+        if (remember && firstUse) {
+            if (!model.demo && (!welcome.unchanged() || !welcome.save({L"g|done"})))
+                failed = true;
+            firstUse = false;
+        }
+        hover = focus = pressed = {};
+        if (full)
+            layout(clientW, height);
+        if (failed)
+            notify(tr(L"未能保存引导进度，下次启动可能再次显示",
+                      L"Tour preference could not be saved. It may appear next time."),
+                   true);
+        invalidate();
+    }
+    void setTourStep(int next) {
+        if (next >= tourCount) {
+            endTour(true);
+            return;
+        }
+        tourStep = std::max(0, next);
+        resetDrag();
+        hover = focus = {};
+        offset = wheelDelta = 0;
+        layout(clientW, height);
+        invalidate();
+    }
+    void replayTour() {
+        if (!full)
+            show(true, false);
+        if (!full || !details)
+            return;
+        if (dragging() || drag >= 0)
+            cancelMove();
+        if (GetFocus() == edit)
+            SetFocus(details);
+        act({OpenGroup, home});
+        setTourStep(0);
+    }
+    void tourKey(UINT vk, bool shift) {
+        if (vk == VK_ESCAPE) {
+            endTour(true);
+            return;
+        }
+        if (vk == VK_F1) {
+            setTourStep(0);
+            return;
+        }
+        if (vk == VK_LEFT || vk == VK_BACK) {
+            setTourStep(tourStep - 1);
+            return;
+        }
+        if (vk == VK_RIGHT) {
+            setTourStep(tourStep + 1);
+            return;
+        }
+        if (vk == VK_TAB) {
+            const Action order[] = {TourNext, TourSkip, TourBack};
+            const int n = tourStep ? 3 : 2;
+            int i = 0;
+            while (i < n && order[i] != focus.act)
+                ++i;
+            focus = {order[i == n ? (shift ? n - 1 : 0) : (i + (shift ? n - 1 : 1)) % n]};
+            invalidate();
+        }
+        if (vk == VK_RETURN || vk == VK_SPACE)
+            act(focus.act == TourSkip || focus.act == TourBack ? focus : Target{TourNext});
+    }
     void hide() {
+        if (touring())
+            endTour(false);
         if (motionAt)
             finishMotion();
         cancelMove();
@@ -336,7 +408,7 @@ struct Client : Screen {
         GetClientRect(quick, &c);
         layout(dip(c.right), dip(c.bottom));
     }
-    void show(bool detailed) {
+    void show(bool detailed, bool allowTour = true) {
         if (busy || showing)
             return;
         if (motionAt)
@@ -349,6 +421,8 @@ struct Client : Screen {
             PostQuitMessage(1);
             return;
         }
+        if (touring())
+            endTour(false);
         showing = true;
         if (full != detailed) {
             ShowWindow(current(), SW_HIDE);
@@ -372,6 +446,8 @@ struct Client : Screen {
             resetEditFont();
             RECT rc;
             GetClientRect(wnd, &rc);
+            if (allowTour && firstUse)
+                tourStep = 0;
             layout(dip(rc.right), dip(rc.bottom));
         } else
             placeQuick();
@@ -638,6 +714,7 @@ struct Client : Screen {
                             tr(L"管理分类", L"Manage categories"));
             }
         }
+        item(18, tr(L"新手引导\tF1", L"Guided tour\tF1"));
         item(13, tr(L"自启动时间线\tCtrl+L", L"Timeline\tCtrl+L"));
         if (trayMenu)
             for (int k = 0; k < 3; k++) {
@@ -672,7 +749,11 @@ struct Client : Screen {
         PostMessageW(owner, WM_NULL, 0, 0);
         DestroyMenu(menu);
         busy = false;
-        if (sel >= 500 && sel < 500 + CategoryCount)
+        if (sel && trayMenu && touring())
+            endTour(false);
+        if (sel == 18)
+            replayTour();
+        else if (sel >= 500 && sel < 500 + CategoryCount)
             manageGroup(sel - 500, pt);
         else if (sel == 1 || sel == 2)
             show(sel == 2);
@@ -685,11 +766,11 @@ struct Client : Screen {
             act({ProfileMode, sel - 14});
         } else if (sel == 12) {
             if (trayMenu)
-                show(true);
+                show(true, false);
             act({Desk});
         } else if (sel == 10 || sel == 11) {
             if (trayMenu)
-                show(true);
+                show(true, false);
             act({sel == 10 ? HistoryPage : SettingsPage});
         } else if (sel == 3)
             goSettings();
@@ -702,11 +783,11 @@ struct Client : Screen {
         else if (sel == 8)
             toggleReminder();
         else if (sel == 9) {
-            show(true);
+            show(true, false);
             act({ReviewNew});
         } else if (sel == 6) {
             if (trayMenu)
-                show(true);
+                show(true, false);
             act({Problem});
         } else if (sel == 7)
             PostQuitMessage(0);
@@ -720,11 +801,11 @@ struct Client : Screen {
                 tr(L"演示模式使用示例数据。修改仅在本窗口生效，退出演示即清空。不会扫描或修改实际启动项。",
                    L"This demo uses samples. Changes are held in memory until the window closes. Real "
                    L"startup items are never scanned or modified."),
-                L"StartupTray   0.9.9 Beta 3", MB_ICONINFORMATION | MB_OK);
+                L"StartupTray   0.9.9 Beta 4", MB_ICONINFORMATION | MB_OK);
             return;
         }
-        Str msg = tr(L"StartupTray   0.9.9 Beta 3\n\n本次检测到 ",
-                     L"StartupTray   0.9.9 Beta 3\n\nStartup items found  ") +
+        Str msg = tr(L"StartupTray   0.9.9 Beta 4\n\n本次检测到 ",
+                     L"StartupTray   0.9.9 Beta 4\n\nStartup items found  ") +
                   to_wstring(model.db.entries.size()) + tr(L" 项。\n", L".\n");
         msg += tr(L"离线词库含 ", L"Offline catalog  ") + to_wstring(dictionary().programs.size()) +
                tr(L" 条软件及产品系列记录。\n右键分类可改名，右键应用可调整分类。分类不代表安全验证。\n",
@@ -796,6 +877,19 @@ struct Client : Screen {
     void act(Target t, Str selected = {}) {
         if (busy || t.act == None || t.act == Scroll)
             return;
+        if (touring()) {
+            if (t.act == TourNext || t.act == TourSpot)
+                setTourStep(tourStep + 1);
+            else if (t.act == TourSkip)
+                endTour(true);
+            else if (t.act == TourBack)
+                setTourStep(tourStep - 1);
+            return;
+        }
+        if (t.act == StartTour) {
+            replayTour();
+            return;
+        }
         if (cache.defer && (t.act == Info || t.act == PinIt || t.act == Modify || t.act == Undo))
             finishPinDetails();
         if (t.act == Hide) {
@@ -847,7 +941,7 @@ struct Client : Screen {
         }
         if (t.act == SettingsPage) {
             if (!full)
-                show(true);
+                show(true, false);
             act({OpenGroup, settings});
             return;
         }
@@ -865,7 +959,7 @@ struct Client : Screen {
         }
         if (t.act == HistoryPage) {
             if (!full)
-                show(true);
+                show(true, false);
             justReady = false;
             act({OpenGroup, past});
             return;
@@ -1068,6 +1162,14 @@ struct Client : Screen {
     void key(UINT vk, bool ctrl, bool shift) {
         if (busy)
             return;
+        if (touring()) {
+            tourKey(vk, shift);
+            return;
+        }
+        if (vk == VK_F1 && !dragging() && drag < 0) {
+            replayTour();
+            return;
+        }
         if (dragging()) {
             if (vk == VK_ESCAPE)
                 cancelMove();
@@ -1133,7 +1235,7 @@ struct Client : Screen {
             if (specialPage())
                 act({OpenGroup, home});
             if (!full)
-                show(true);
+                show(true, false);
             SetFocus(edit);
             SendMessageW(edit, EM_SETSEL, 0, -1);
         } else if (ctrl && vk == 'Z')

@@ -2,16 +2,25 @@
 
 Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系统托盘，在详细管理中按分类整理启动项、查看变化、恢复之前的开关状态。
 
-**v0.9.9 Beta 3** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
+**v0.9.9 Beta 4** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
 
-[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Setup-x64.msi) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
+[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta4-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta4-Setup-x64.msi) · [下载源码](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta4-Source.zip) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
 
-![启动概览，演示数据中共 16 个应用，9 个开启，7 个关闭](samples/Demo.png)
+## 新手引导
+
+首次进入详细管理时，虚线框会依次标出开关、图钉、分类、搜索、操作历史和快捷面板。点击虚线框或「下一步」即可前进，引导期间不会操作框内的开关。
+
+- 按左右方向键切换步骤，按 Esc 跳过。常规模式会记住「完成」或「跳过」的选择。
+- 按 F1 或打开「使用指南 → 新手引导」即可重播。演示模式每次启动都会重新展示引导。
+
+![启动开关旁的第一步引导](samples/Tour.png)
+
+[深色模式下的图钉引导](samples/Tour-pin.png) · [小窗口中的分类引导](samples/Tour-small.png) · [完整启动概览](samples/Demo.png)
 
 ## 先用示例试一遍
 
 1. 下载免安装版，将压缩包完整解压到一个固定文件夹。
-2. 双击 `Try-Demo.cmd`，确认窗口标题中有 **Beta 3** 和 **演示模式**。用 16 个示例应用练习开关、置顶、拖动分组和恢复。关闭演示后会清空示例中的改动。
+2. 双击 `Try-Demo.cmd`，确认窗口标题中有 **Beta 4** 和 **演示模式**。用 16 个示例应用练习开关、置顶、拖动分组和恢复。关闭演示后会清空示例中的改动。
 3. 要管理本机应用，先从托盘退出旧版，再双击 `Open-Manager.cmd`。更改通常在下次登录生效，已经运行的程序会继续运行。
 
 > 当前是未签名测试版。请核对下载来源和校验值，保留系统保护设置。免安装版与 MSI 版共用当前账户的本地配置。若使用过延迟启动，请先阅读[更新和卸载说明](StartupTray-src/README.md)。
@@ -49,4 +58,4 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 .\build\StartupTray.exe --demo
 ```
 
-[编译、测试与打包步骤](BUILD.md) · [Beta 3 源码压缩包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Source.zip)
+[编译、测试与打包步骤](BUILD.md) · [Beta 4 测试说明](docs/QA.md) · [包含 Beta 3 的下载目录](downloads/) · [Beta 3 测试记录](docs/QA-Beta3.md)

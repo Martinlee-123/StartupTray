@@ -3,7 +3,7 @@ import base64, hashlib, subprocess, sys, tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from make_msi import author,verify
-prefix='StartupTray-v0.9.9-Beta3-'
+prefix='StartupTray-v0.9.9-Beta4-'
 here=Path(__file__).resolve().parent
 def sha(b): return hashlib.sha256(b).hexdigest()
 def pack(path,items):
@@ -26,7 +26,7 @@ def main(src,exe,screens,out):
     out.mkdir(parents=True,exist_ok=False)
     template=(here/'Start.template.html').read_text('utf-8')
     docs={}
-    for name in ['Demo','Timeline','Impact']:
+    for name in ['Demo','Timeline','Impact','Tour']:
         png=(screens/(name+'.png')).read_bytes()
         assert png[:8]==b'\x89PNG\r\n\x1a\n'
         docs['samples/'+name+'.png']=png
@@ -53,8 +53,9 @@ def main(src,exe,screens,out):
     for name in ['verify_demo.py','make_msi.py','package.py','Start.template.html','README.en.md']:
         source['packaging/'+name]=(here/name).read_bytes()
     source.update(docs)
-    build_doc=here/'BUILD.md'
-    source['README.md']=(build_doc if build_doc.exists() else here.parent/'README.md').read_bytes()
+    # Repository builds use BUILD.md. In the standalone source archive it is the root README.
+    build_doc=next(p for p in (here.parent/'BUILD.md',here/'BUILD.md',here.parent/'README.md') if p.is_file())
+    source['README.md']=build_doc.read_bytes()
     source['SHA256SUMS.txt']=sums(source)
     pack(out/(prefix+'Source.zip'),source)
 if __name__=='__main__':

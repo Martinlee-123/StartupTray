@@ -52,11 +52,22 @@ def check(proc):
         edit=ui.GetDlgItem(hwnd,18)
         def has_edit():
             return bool(ui.GetWindowLongW(edit,-16)&0x10000000)
-        assert has_edit()
+        assert not has_edit(), "First-run tour missing"
+        for key in [0x27,0x25,0x27,0x27,0x27,0x27,0x27]:
+            send(0x100,key)
+            send(0xf)
+            assert not has_edit(), "Tour ended too early"
+        send(0x100,0x0d)
+        assert has_edit(), "Tour did not finish"
+        send(0x100,0x70)
+        assert not has_edit(), "F1 did not replay the tour"
+        send(0x100,0x1b)
+        assert has_edit(), "Escape did not restore search"
+        print("PASS automatic demo tour, six steps, Back, Finish, F1 and Escape")
         rect=w.RECT()
         ui.GetClientRect(hwnd,c.byref(rect))
         dpi=ui.GetDpiForWindow(hwnd)
-        assert 'Beta 3' in title.value
+        assert 'Beta 4' in title.value
         width=round(rect.right*96/dpi)
         height=round(rect.bottom*96/dpi)
         rail=(196 if width>=1060 else 176) if width>=844 and height>=500 else 0

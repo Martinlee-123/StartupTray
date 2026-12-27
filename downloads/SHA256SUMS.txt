@@ -1,3 +1,6 @@
 853861ba4e9f761c1cdf141d6f6a12f96fc1d0336f56ccfcc3c546dc23c5e382  StartupTray-v0.9.9-Beta3-Portable-x64.zip
 d25e4debda29f20f9b997c8abc7829db667211b596138c04cc93ef2effaadadd  StartupTray-v0.9.9-Beta3-Setup-x64.msi
 fcd00e857858bcec2eeb5319c042b20489d289df06eb9875648dd220775c75e5  StartupTray-v0.9.9-Beta3-Source.zip
+a0459ccfddce0ead1c907acf0658dba4d3b335767b8452ebce34db5c09ce17a9  StartupTray-v0.9.9-Beta4-Portable-x64.zip
+50ec6ac0c96fe29a6a1a0a25aefe2dfae79c4c4669f925eaaf69944791b951f2  StartupTray-v0.9.9-Beta4-Setup-x64.msi
+7c15ea445a902e75fb280ece0960faeb35245b371f65ff8b75a0c63c9ddbd4b7  StartupTray-v0.9.9-Beta4-Source.zip

@@ -39,6 +39,11 @@ enum Action {
     AlertSwitch,
     ChooseView,
     ShowFiltered,
+    StartTour,
+    TourNext,
+    TourBack,
+    TourSkip,
+    TourSpot,
     SetHotkey,
     Desk,
     ProfileMode,
@@ -128,6 +133,11 @@ struct Screen {
     void drawApp(Canvas& g, const Palette& p, int idx, int j, bool hot);
     void appImage(Canvas& g, const Palette& p, int idx, int x, int y, int s);
     bool firstUse = false;
+    static constexpr int tourCount = 6;
+    int tourStep = -1;
+    bool touring() const { return tourStep >= 0 && overview(); }
+    Box spotlight{}, tipBox{};
+    void drawTour(Canvas& g, const Palette& p);
     vector<Str> missingDelays;
     vector<bool> delaySupported, delayActive;
     bool workspace() const { return full && (section == desk || (section == recent && query.empty())); }
@@ -316,9 +326,10 @@ struct Screen {
         pressed = {};
         if (full && edit) {
             bool hidden = !(GetWindowLongPtrW(edit, GWL_STYLE) & WS_VISIBLE);
-            if (specialPage() != hidden)
-                ShowWindow(edit, specialPage() ? SW_HIDE : SW_SHOWNA);
-            if (!specialPage()) {
+            const bool conceal = specialPage() || touring();
+            if (conceal != hidden)
+                ShowWindow(edit, conceal ? SW_HIDE : SW_SHOWNA);
+            if (!conceal) {
                 auto s = searchBox();
                 MoveWindow(edit, px(rail + s.x + 36), px(s.y + 9), px(s.w - 64), px(23), TRUE);
             }
@@ -474,6 +485,8 @@ struct Screen {
             }
             if (dragging())
                 drawDrag(g, p);
+            if (touring())
+                drawTour(g, p);
             return;
         }
 
@@ -497,6 +510,11 @@ struct Screen {
             block({x - 4, fy - 17, limit - x + 3, 34}, Problem);
             caption = tr(L"提示  ", L"Note  ") + caption;
         }
+        if (firstUse && !warning && !fail && note.empty() && model.history.empty()) {
+            block({x - 4, fy - 17, std::min(152, limit - x), 34}, StartTour);
+            caption = tr(L"点这里看新手引导  →", L"Take the tour  →");
+            g.stroke({w - 121, fy - 22, 112, 44}, p.active, 13, 1.6f, true);
+        }
         g.text(caption, {x, fy - 18, limit - x, 36}, 12, (warning || fail) ? p.alert : p.muted);
         {
             bool hot = block({w - 116, fy - 18, 102, 36}, Manage, -1, false);
@@ -510,6 +528,7 @@ struct Screen {
 
 #include "shell_view.hpp"
 #include "board.hpp"
+#include "tour_view.hpp"
 
 #include "history_view.hpp"
 

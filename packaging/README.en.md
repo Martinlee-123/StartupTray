@@ -1,8 +1,12 @@
-# StartupTray 0.9.9 Beta 3
+# StartupTray 0.9.9 Beta 4
 
-The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 3. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
+The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 4. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
 
 Windows 10 and 11 x64. This unsigned preview has no online update channel. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
+
+## First-run tour
+
+The six-step tour opens in the manager. Click the dashed box or Next to advance without activating the highlighted control. Left and Right change steps. Finish, Skip or Esc dismisses the tour. Press F1 or choose Guided tour in Guide to replay it. A normal session saves completion for this Windows account. Demo mode always starts fresh. Silent sign-in startup does not open the tour.
 
 ## Start here
 

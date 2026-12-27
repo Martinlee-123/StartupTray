@@ -15,13 +15,13 @@ figure{margin:0;min-width:0}header figure{width:53%}figure img{display:block;wid
 <main>
 <nav><b><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#2364de"/><path d="M17 21V8m-7 7 7-7 7 7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 22v4h20v-4" stroke="#65e9dd" fill="none" stroke-width="3"/></svg>StartupTray</b>
 <span><a href="#start">首次使用</a><a href="#restore">恢复开关</a><a href="#privacy">隐私与卸载</a><a href="#en">English</a></span></nav>
-<header id="start"><div><small>WINDOWS 10 / 11 &nbsp; · &nbsp; x64 &nbsp; / &nbsp; 0.9.9 BETA 3</small>
+<header id="start"><div><small>WINDOWS 10 / 11 &nbsp; · &nbsp; x64 &nbsp; / &nbsp; 0.9.9 BETA 4</small>
 <h1>决定登录后，<br>哪些应用跟着打开。</h1>
 <p>在四列卡片中查看启动项。点图钉，把常用的开关放进任务栏托盘。点应用名称，查看来源、路径和本地签名检查结果。</p>
 <p><b>第一次使用，先试试 16 个示例。</b></p>
-<p>在免安装版中打开 <code>Try-Demo.cmd</code>，或在程序目录运行 <code>.\StartupTray.exe --demo</code>。确认标题有「演示模式」，再练习开关和恢复。</p>
+<p>在免安装版中打开 <code>Try-Demo.cmd</code>，或在程序目录运行 <code>.\StartupTray.exe --demo</code>。确认标题有「演示模式」。点击虚线框或「下一步」浏览六步引导，不会操作框内的开关。按 F1 可重看。</p>
 <p class="note">要看本机的启动概览，先从托盘退出旧版，再双击免安装版的 <code>Open-Manager.cmd</code>。开关影响下次登录，当前运行的应用会继续运行。</p></div>
-<figure><img src="data:image/png;base64,{{Demo}}" alt="四列首页与展开的办公学习分组"><figcaption>示例清单 · 拖动卡片调整分类，点标题收起或展开</figcaption></figure></header>
+<figure><img src="data:image/png;base64,{{Tour}}" alt="新手引导第一步，虚线框标出启动开关"><figcaption>示例清单 · 点击虚线框或「下一步」前进，按 Esc 跳过</figcaption></figure></header>
 <div class="row" id="restore"><article><small>01 &nbsp; / &nbsp; ACTIVITY</small><h2>发现应用又自己开了？</h2>
 <p>按 <kbd>Ctrl + L</kbd> 查看时间线。切到「重新开启」，核对条目和发现时间。在演示里，可以对 OneNote 点「恢复关闭」，再点「恢复快照」查看还原结果。</p>
 <p>常规版请先保存快照。每次保存会替换上一份，只保留当时可核实的项目。<kbd>Ctrl + H</kbd> 可查看本工具最近 100 条操作。</p></article>
@@ -34,14 +34,14 @@ figure{margin:0;min-width:0}header figure{width:53%}figure img{display:block;wid
 <li>免安装版请完整解压到固定位置。MSI 仅为当前账户安装，完成后从开始菜单打开。两个版本共用当前账户的设置，不要同时运行。</li>
 <li>从托盘打开快捷面板。按 <kbd>Ctrl + ,</kbd> 切换简中、繁中、英文和外观。按 <kbd>Esc</kbd> 返回，按 <kbd>F5</kbd> 刷新。关闭窗口通常会保留托盘图标。</li></ol>
 <p class="note">这是未签名的测试版，没有在线更新源。请核对文件来源。安装不会自动打开随登录启动选项。</p>
-<details><summary>0.9.9 Beta 3 有哪些变化</summary><p>快捷面板显示常用应用的分类和开关状态。详细管理新增左侧导航和可点击的统计区。在左下切换「简洁」和「专业」。窗口较小时，导航收进顶部工具栏，视图切换在「…」菜单。</p></details></section>
+<details><summary>0.9.9 Beta 4 有哪些变化</summary><p>首次进入详细管理时，虚线框将依次介绍启动开关、图钉、应用分类、搜索、操作历史和快捷面板。点「跳过」或「完成」后，常规版会记住你的选择。可从「使用指南」随时重看。</p></details></section>
 <section id="privacy"><small>04 &nbsp; / &nbsp; LOCAL DATA</small><h2>隐私与卸载</h2>
 <p>本工具无遥测或云端同步。常规模式会读取 Run、StartupApproved 和启动文件夹，偏好保存在 <code>%LOCALAPPDATA%\StartupTray</code>。历史、时间线、快照及延迟计划使用当前用户 DPAPI 加密。关闭提醒会停止监听，启动及刷新时仍可记录差异。时间线显示检测时间，无法判定操作人。</p>
 <p>延迟启动会关闭原开关。应用变动、已在运行或等待逾期超过 30 秒时，可能跳过本次启动。<b>移动、停用或卸载本工具前，请先在「延迟启动」逐项取消延迟并恢复开关。</b> 若目标已变化，手动核对原开关。</p>
 <p>撤销自行添加的托盘启动快捷方式，右键托盘图标退出。MSI 版从「已安装的应用」卸载，免安装版删除解压目录。卸载保留本地数据和你对其他应用已经作出的修改。</p></section>
 <section id="en" lang="en"><small>ENGLISH &nbsp; / &nbsp; QUICK START</small><h2>Try the demo first</h2>
-<p>Extract the portable ZIP and open <code>Try-Demo.cmd</code> or run <code>.\StartupTray.exe --demo</code> in the app folder. The demo resets on exit. Use <code>Open-Manager.cmd</code> to see the dashboard with real startup entries. The optional per-user MSI adds a Start menu shortcut. This beta is unsigned and has no online updater.</p>
+<p>Extract the portable ZIP and open <code>Try-Demo.cmd</code> or run <code>.\StartupTray.exe --demo</code> in the app folder. Follow the dashed box for six short tips. Press Esc to skip or F1 to replay. The demo resets on exit. Use <code>Open-Manager.cmd</code> to see the dashboard with real startup entries. The optional per-user MSI adds a Start menu shortcut. This beta is unsigned and has no online updater.</p>
 <p>Use <kbd>Ctrl + L</kbd> for activity and manual snapshots, <kbd>Ctrl + H</kbd> for the last 100 operations, <kbd>Ctrl + T</kbd> for Toolbox and <kbd>Ctrl + ,</kbd> for settings. Health shows local signature results and matching process samples. Changes are recorded locally. Turning alerts off stops monitoring. Refreshing can still record changes.</p>
 <p>Delays turn off the original startup switch. Cancel delays and restore each switch before moving, disabling or uninstalling StartupTray. Remove the login shortcut if you added it. Exit from the tray, then uninstall via Windows Settings or remove the portable folder. Preferences, history and other apps’ switches remain in place.</p></section>
-<div class="meta"><span>StartupTray &nbsp; · &nbsp; 0.9.9.3 &nbsp; · &nbsp; 2026-12-27</span><a href="#start">回到顶部 ↑</a></div></main>
+<div class="meta"><span>StartupTray &nbsp; · &nbsp; 0.9.9.4 &nbsp; · &nbsp; 2026-12-27</span><a href="#start">回到顶部 ↑</a></div></main>
 </html>

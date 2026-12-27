@@ -215,11 +215,16 @@ struct Canvas {
         Pen pen(col(c), f(thick));
         g.DrawArc(&pen, f(x + origin - r), f(y - r), f(2 * r), f(2 * r), start, sweep);
     }
-    void stroke(Box box, COLORREF c, int radius = 4, float penWidth = 1.65f) {
+    void stroke(Box box, COLORREF c, int radius = 4, float penWidth = 1.65f, bool dashed = false) {
         using namespace Gdiplus;
         Graphics g(dc);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         Pen pen(col(c), f(penWidth));
+        if (dashed) {
+            const REAL pattern[] = {3.0f, 2.3f};
+            pen.SetDashPattern(pattern, 2);
+            pen.SetDashCap(DashCapRound);
+        }
         float x = f(box.x + origin), y = f(box.y), w = f(box.w), h = f(box.h), d = f(2 * radius);
         GraphicsPath a;
         a.AddArc(x, y, d, d, 180, 90);

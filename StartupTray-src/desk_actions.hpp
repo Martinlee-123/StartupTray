@@ -204,7 +204,7 @@ inline void Client::delayMenu(int i) {
 inline void Client::deskAction(Target t) {
     if (t.act == Desk) {
         if (!full || !IsWindowVisible(current()))
-            show(true);
+            show(true, false);
         tab = t.i >= 0 && t.i <= LogTab ? t.i : ProfilesTab;
         act({OpenGroup, desk});
         return;
@@ -212,12 +212,12 @@ inline void Client::deskAction(Target t) {
     if (t.act == CheckRelease && showingSettings()) {
         busy = true;
         MessageBoxW(current(),
-                    tr(L"StartupTray 0.9.9 Beta 3 · Windows "
-                       L"x64\n\n新版加入左侧导航、启动统计和简洁视图，重做了快捷面板。按 Ctrl+L "
+                    tr(L"StartupTray 0.9.9 Beta 4 · Windows "
+                       L"x64\n\n本版新增分步引导。按 F1 可重看。按 Ctrl+L "
                        L"查看变动。\n\n当前没有公开更新源，不会联网检查或自动安装。此测试版未签名。升级前请在"
                        L"托盘菜单中退出旧版。",
-                       L"StartupTray 0.9.9 Beta 3 · Windows x64\n\nThis build adds sidebar navigation, "
-                       L"a new quick panel, app metrics and Simple view. Press Ctrl+L for activity.\n\nNo "
+                       L"StartupTray 0.9.9 Beta 4 · Windows x64\n\nThis build adds a guided tour. "
+                       L"Press F1 to replay it. Press Ctrl+L for activity.\n\nNo "
                        L"update service is "
                        L"configured. This unsigned build does not check online or install updates. Exit the "
                        L"previous version from the tray before upgrading."),
@@ -351,12 +351,8 @@ inline void Client::deskAction(Target t) {
         return;
     }
     if (t.act == DismissGuide) {
-        if (!model.demo && !welcome.save({L"g|done"})) {
-            notify(tr(L"无法保存引导设置", L"Could not save guide preference"), true);
-            return;
-        }
-        firstUse = false;
         act({OpenGroup, home});
+        endTour(true);
         return;
     }
     if (t.act == ProfileMode && t.i >= 0 && t.i < 3) {

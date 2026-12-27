@@ -230,7 +230,7 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
             g.text(titles[i], {83, mid - 22, w - 119, 23}, 14, p.ink, true);
             g.text(body[i], {83, mid, w - 119, 22}, 12, p.muted);
         }
-        help = tr(L"初次使用可先用 --demo 体验。", L"Launch with --demo to try sample apps.");
+        help = tr(L"按 F1 可随时重看引导。", L"Press F1 to replay the tour.");
     } else if (tab == TrendTab) {
         for (int i = 0; i < 2; i++)
             button({Period, i ? 30 : 7}, {w - 200 + 92 * i, 110, 86, 32},
@@ -387,9 +387,11 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
     }
     g.fill({0, h - 49, w, 49}, p.bar);
     bool guide = tab == GuideTab;
-    if (guide)
-        button({DismissGuide}, {w - 148, h - 42, 128, 34}, tr(L"开始使用", L"Get started"), true);
-    g.text(note.empty() ? help : note, {22, h - 48, w - (guide ? 192 : 44), 47}, 12,
+    if (guide) {
+        button({DismissGuide}, {w - 290, h - 42, 110, 34}, tr(L"返回首页", L"Overview"));
+        button({StartTour}, {w - 170, h - 42, 150, 34}, tr(L"新手引导  ·  F1", L"Guided tour  ·  F1"), true);
+    }
+    g.text(note.empty() ? help : note, {22, h - 48, w - (guide ? 331 : 44), 47}, 12,
            fail ? p.alert : p.muted);
 }
 } // namespace st

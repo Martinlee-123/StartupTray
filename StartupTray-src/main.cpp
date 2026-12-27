@@ -15,7 +15,7 @@ LRESULT CALLBACK editProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWO
         return 0;
     }
     if (msg == WM_KEYDOWN &&
-        (w == VK_ESCAPE || w == VK_F5 || w == VK_TAB || w == VK_RETURN || w == VK_DOWN)) {
+        (w == VK_F1 || w == VK_ESCAPE || w == VK_F5 || w == VK_TAB || w == VK_RETURN || w == VK_DOWN)) {
         if (w == VK_TAB || w == VK_RETURN || w == VK_DOWN)
             SetFocus(app.details);
         app.key(w == VK_RETURN ? VK_DOWN : UINT(w), false, (GetKeyState(VK_SHIFT) & 0x8000) != 0);
@@ -88,7 +88,7 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_COMMAND:
-        if ((HWND)l == app.edit && HIWORD(w) == EN_CHANGE && active && detail) {
+        if ((HWND)l == app.edit && HIWORD(w) == EN_CHANGE && active && detail && !app.touring()) {
             wchar_t s[513] = {};
             GetWindowTextW(app.edit, s, 513);
             if (app.overview() && *s)
@@ -123,7 +123,7 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
             app.invalidate();
         break;
     case WM_MOUSEWHEEL:
-        if (active && !app.busy) {
+        if (active && !app.busy && !app.touring()) {
             app.wheelDelta += GET_WHEEL_DELTA_WPARAM(w);
             app.roll(app.offset -
                      app.wheelDelta / WHEEL_DELTA * (app.overview() ? app.groupStep() : (detail ? 1 : 2)));
@@ -135,7 +135,7 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
             app.autoScroll();
         return 0;
     case WM_CONTEXTMENU:
-        if (app.dragging())
+        if (app.dragging() || app.touring())
             return 0;
         if (active && detail && HWND(w) == h && !app.busy) {
             POINT pt = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -207,7 +207,7 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 SetCapture(h);
             } else if (!detail && y < 48) {
                 SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-            } else if (detail && !app.specialPage() && app.searchBox().contains(x, y))
+            } else if (detail && !app.specialPage() && !app.touring() && app.searchBox().contains(x, y))
                 SetFocus(app.edit);
             app.invalidate();
         } else {
@@ -237,6 +237,8 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
             app.invalidate();
         return 0;
     case WM_KEYDOWN:
+        if (active && app.touring() && (l & (LPARAM(1) << 30)))
+            return 0;
         if (active && (w == VK_UP || w == VK_DOWN || w == VK_LEFT || w == VK_RIGHT || w == VK_PRIOR ||
                        w == VK_NEXT || !(l & (LPARAM(1) << 30))))
             app.key(UINT(w), GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0);
@@ -249,7 +251,7 @@ LRESULT CALLBACK panel(HWND h, UINT msg, WPARAM w, LPARAM l) {
         DragFinish(d);
         if (!active || !detail || app.busy)
             return 0;
-        if (app.specialPage())
+        if (app.specialPage() || app.touring())
             return 0;
         if (p[0])
             app.act({Choose}, p);
@@ -279,7 +281,7 @@ LRESULT CALLBACK receiver(HWND h, UINT msg, WPARAM w, LPARAM l) {
             return 0;
         UINT action = app.v4 ? LOWORD(l) : UINT(l);
         if (action == NIN_BALLOONUSERCLICK) {
-            app.show(true);
+            app.show(true, false);
             if (app.delayWarning) {
                 app.delayWarning = false;
                 app.act({Desk, Screen::DelayTab});
@@ -429,7 +431,7 @@ bool ensurePanels(bool detailed) {
     int height = std::min<int>(MulDiv(824, d, 96), a.bottom - a.top - 24);
     app.details =
         CreateWindowExW(WS_EX_APPWINDOW, className,
-                        tr(L"StartupTray Beta 3   ·   详细管理", L"StartupTray Beta 3   ·   Startup apps"),
+                        tr(L"StartupTray Beta 4   ·   详细管理", L"StartupTray Beta 4   ·   Startup apps"),
                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, (a.right + a.left - width) / 2,
                         (a.top + a.bottom - height) / 2, width, height, nullptr, nullptr, inst, nullptr);
     if (!app.quick || !app.details)
@@ -501,7 +503,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         bool oldVersion = false;
         for (int k = 0; k < 20; k++) {
             if (HWND prev = FindWindowW(hostName, appName)) {
-                if (!GetPropW(prev, L"StartupTray.Visual3")) {
+                if (!GetPropW(prev, L"StartupTray.Guided4")) {
                     oldVersion = true;
                     break;
                 }
@@ -555,10 +557,14 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         SetPropW(app.host, L"StartupTray.InlineGroups", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.AutoGroups", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Recovery", reinterpret_cast<HANDLE>(1));
+        SetPropW(app.host, L"StartupTray.Guided4", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Visual3", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Activity", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Toolbox", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Settings", reinterpret_cast<HANDLE>(1));
+        if (args.size() == 1 && app.firstUse && !app.preferences.storage.configured &&
+            !app.preferences.failed)
+            detail = true;
         app.loadAlerts();
         if (app.reminders)
             app.watcher.start();

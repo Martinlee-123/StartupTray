@@ -1,4 +1,4 @@
-# StartupTray 0.9.9 Beta 3 · 0.9.9.3
+# StartupTray 0.9.9 Beta 4 · 0.9.9.4
 
 Windows 10 / 11 x64。可读取 0.9.4 的旧版设置。完整使用、隐私和卸载说明在 StartupTray-src/README.md 及 packaging/README.en.md。
 
@@ -25,4 +25,4 @@ Get-FileHash .\build\StartupTray.exe -Algorithm SHA256
 python .\packaging\package.py .\StartupTray-src .\build\StartupTray.exe .\suite .\packages
 ~~~
 
-也可将 .\suite 换成 .\samples 来使用附带的三张示例图。脚本会校验压缩包，并从 MSI 读取内嵌 CAB，将主程序与离线说明逐字节比较。不会安装或注册产品。示例图包含运行时间，MSI 使用独立包标识，因此不同轮次的压缩包与 MSI 不要求二进制相同。主程序使用无时间戳链接，验证结果见[测试说明](docs/QA.md)。此版本仅供测试，后续发布需分配新版本与安装标识，并在独立账户验证真实安装、升级和卸载。
+也可将 .\suite 换成 .\samples 来使用附带的四张示例图。脚本会校验压缩包，并从 MSI 读取内嵌 CAB，将主程序与离线说明逐字节比较。不会安装或注册产品。示例图包含运行时间，MSI 使用独立包标识，因此不同轮次的压缩包与 MSI 不要求二进制相同。主程序使用无时间戳链接，可比较重新构建的主程序与免安装包中的 SHA-256。此版本仅供测试，后续发布需分配新版本与安装标识，并在独立账户验证真实安装、升级和卸载。

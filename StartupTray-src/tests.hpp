@@ -182,6 +182,7 @@ static void click(Action act, int i = -1) {
 #include "next_tests.hpp"
 #include "beta2_tests.hpp"
 #include "ui3_tests.hpp"
+#include "tour_tests.hpp"
 #include "stress_tests.hpp"
 // Fictional entries for a reproducible preview. Resolve installed icons only, never launch the programs.
 static void previewGrid() {
@@ -447,6 +448,7 @@ static void ui() {
     nextTests();
     regressionTests();
     shellTests();
+    tourTests();
     bench();
     destroyUI();
 }
