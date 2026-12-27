@@ -210,7 +210,7 @@ inline void Client::deskAction(Target t) {
     if (t.act == Desk) {
         if (!full || !IsWindowVisible(current()))
             show(true, false);
-        tab = (t.i >= 0 && t.i <= LogTab) || t.i == AlertsTab ? t.i : ProfilesTab;
+        tab = (t.i >= 0 && t.i <= LogTab) || t.i == AlertsTab || t.i == SourcesTab ? t.i : ProfilesTab;
         act({OpenGroup, desk});
         return;
     }

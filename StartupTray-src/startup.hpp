@@ -332,6 +332,7 @@ struct Inventory {
     vector<Entry> entries;
     vector<Str> issues;
     DWORD incomplete = 0, denied = 0;
+    std::array<DWORD, 5> sourceError{};
     const Entry* find(const Str& id) const {
         for (const auto& x : entries)
             if (x.id() == id)
@@ -351,6 +352,8 @@ inline Str fileStamp(const Str& path) {
 inline void scanSource(Inventory& out, Source src) {
     auto issue = [&](LONG e) {
         out.incomplete |= 1u << src;
+        if (!out.sourceError[src] || e == ERROR_ACCESS_DENIED)
+            out.sourceError[src] = e;
         if (e == ERROR_ACCESS_DENIED)
             out.denied |= 1u << src;
         out.issues.push_back(label(src) + L"  (" + to_wstring(e) + L")");

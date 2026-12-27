@@ -134,6 +134,18 @@ static void nextTests() {
     click(Desk, Screen::AlertsTab);
     CHECK(app.workspace() && app.tab == Screen::AlertsTab && app.rows.empty());
     frame(L"Alerts.png", 970, 705, 96, false);
+    click(Desk, Screen::SourcesTab);
+    CHECK(app.workspace() && app.tab == Screen::SourcesTab && app.rows.empty());
+    frame(L"Sources.png", 970, 705, 96, false);
+    const auto original = app.model.db;
+    app.model.db.incomplete |= 1u << User;
+    app.model.db.denied |= 1u << User;
+    app.model.db.sourceError[User] = ERROR_ACCESS_DENIED;
+    frame(nullptr, 655, 390, 192, true);
+    CHECK(app.sourceFraction() == L"4/5");
+    app.model.db = original;
+    click(Desk, Screen::AlertsTab);
+    CHECK(app.tab == Screen::AlertsTab);
     frame(nullptr, 655, 390, 144, true);
     click(SelectLog, 2);
     CHECK(app.workspace() && app.tab == Screen::LogTab && app.logFilter == 2);

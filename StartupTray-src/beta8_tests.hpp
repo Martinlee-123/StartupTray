@@ -19,6 +19,19 @@ static void updateTests() {
     CHECK(!r.complete && r.latest.parts == current.parts);
     r.compare(200, R"({"tag_name": "https://example.invalid/evil"})", 500, "");
     CHECK(!r.latest.valid() && !r.complete);
+    const auto rc = Version::parse("v0.9.12-rc.1");
+    CHECK(rc.valid() && rc.label() == L"0.9.12 RC 1");
+    CHECK(Version::parse("v0.9.12-beta.65535").parts < rc.parts);
+    CHECK(rc.parts < Version::parse("v0.9.12-rc.2").parts);
+    CHECK(Version::parse("v0.9.12-rc.65535").parts < Version::parse("v0.9.12").parts);
+    CHECK(!Version::release(R"({"tag_name":"v0.9.12-rc.2"})").valid());
+    for (auto tag : {"v0.9.12-rc.0", "v0.9.12-rc.01", "v0.9.12-rc.65536", "v0.9.12-rc.", "v0.9.12-rc.3/other",
+                     "v0.9.12-rc.4\nBAD"})
+        CHECK(!Version::parse(tag).valid());
+    r.compare(200, R"({"tag_name":"v0.9.12"})", 200, "v0.9.12-rc.1");
+    CHECK(r.complete && r.stablePage && r.latest.label() == L"0.9.12");
+    r.compare(200, R"({"tag_name":"v0.9.11"})", 200, "v0.9.12-rc.1");
+    CHECK(r.complete && !r.stablePage && r.latest.parts == rc.parts);
     UpdateCheck::Http api;
     CHECK(api.Open && api.CloseHandle && api.SetTimeouts && api.Connect && api.OpenRequest && api.SetOption &&
           api.SendRequest && api.ReceiveResponse && api.QueryHeaders && api.ReadData);

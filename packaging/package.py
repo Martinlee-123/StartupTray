@@ -3,7 +3,7 @@ import base64, hashlib, subprocess, sys, tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from make_msi import author,verify
-prefix='StartupTray-v0.9.11-Beta10-'
+prefix='StartupTray-v0.9.12-RC1-'
 here=Path(__file__).resolve().parent
 def sha(b): return hashlib.sha256(b).hexdigest()
 def pack(path,items):
@@ -26,7 +26,7 @@ def main(src,exe,screens,out):
     out.mkdir(parents=True,exist_ok=False)
     template=(here/'Start.template.html').read_text('utf-8')
     docs={}
-    for name in ['Demo','Timeline','Impact','Tour']:
+    for name in ['Demo','Timeline','Impact','Tour','Sources']:
         png=(screens/(name+'.png')).read_bytes()
         assert png[:8]==b'\x89PNG\r\n\x1a\n'
         docs['samples/'+name+'.png']=png
@@ -50,7 +50,7 @@ def main(src,exe,screens,out):
         verify(msi,inputs,root)
     source={'StartupTray-src/'+p.name:p.read_bytes() for p in src.iterdir() if p.is_file() and
             p.suffix in {'.cpp','.hpp','.ico','.js','.manifest','.rc','.ps1','.md'}}
-    for name in ['verify_demo.py','make_msi.py','package.py','Start.template.html','README.en.md']:
+    for name in ['verify_demo.py','verify_install.py','make_msi.py','package.py','Start.template.html','README.en.md']:
         source['packaging/'+name]=(here/name).read_bytes()
     source.update(docs)
     # Repository builds use BUILD.md. In the standalone source archive it is the root README.

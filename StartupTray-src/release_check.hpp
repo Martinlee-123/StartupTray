@@ -5,7 +5,8 @@ namespace st {
 // Read only version numbers. Never use remote text for a URL, a command, or UI markup.
 struct Version {
     std::array<int, 4> parts{};
-    static constexpr int stable = 65536;
+    // Keep the three MSI version components independent of prerelease ordering.
+    static constexpr int candidate = 65536, stable = 2 * candidate;
     bool valid() const { return parts[3] != 0; }
     static Version parse(std::string tag) {
         if (tag.size() > 48)
@@ -13,6 +14,8 @@ struct Version {
         while (!tag.empty() && (tag.back() == '\n' || tag.back() == '\r'))
             tag.pop_back();
         size_t pos = 0;
+        if (tag.empty())
+            return {};
         if (tag[pos] == 'v')
             ++pos;
         Version v;
@@ -20,7 +23,7 @@ struct Version {
             auto start = pos;
             while (pos < tag.size() && tag[pos] >= '0' && tag[pos] <= '9') {
                 out = out * 10 + (tag[pos++] - '0');
-                if (out >= stable || pos - start > 5)
+                if (out >= candidate || pos - start > 5)
                     return false;
             }
             return pos > start && (pos == start + 1 || tag[start] != '0');
@@ -34,17 +37,22 @@ struct Version {
         if (pos == tag.size())
             v.parts[3] = stable;
         else {
-            if (tag.compare(pos, 6, "-beta."))
+            const bool rc = tag.compare(pos, 4, "-rc.") == 0;
+            if (!rc && tag.compare(pos, 6, "-beta."))
                 return {};
-            pos += 6;
+            pos += rc ? 4 : 6;
             if (!number(v.parts[3]) || pos != tag.size() || !v.parts[3])
                 return {};
+            if (rc)
+                v.parts[3] += candidate;
         }
         return v;
     }
     Str label() const {
         Str s = to_wstring(parts[0]) + L"." + to_wstring(parts[1]) + L"." + to_wstring(parts[2]);
-        if (parts[3] != stable)
+        if (parts[3] > candidate && parts[3] < stable)
+            s += L" RC " + to_wstring(parts[3] - candidate);
+        else if (parts[3] < candidate)
             s += L" Beta " + to_wstring(parts[3]);
         return s;
     }
@@ -113,7 +121,7 @@ struct UpdateCheck {
                 }
             };
             Internet session{
-                Open(L"StartupTray/0.9.11", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
+                Open(L"StartupTray/0.9.12", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
                 CloseHandle};
             if (!session.h || !SetTimeouts(session.h, 2000, 3000, 3000, 4000))
                 return 0;
@@ -152,10 +160,10 @@ struct UpdateCheck {
         bool stablePage = false;
         void compare(DWORD code, const std::string& json, DWORD manifest, const std::string& tag) {
             Version stable = code == 200 ? Version::release(json) : Version{};
-            Version beta = manifest == 200 ? Version::parse(tag) : Version{};
-            stablePage = stable.valid() && stable.parts >= beta.parts;
-            latest = stablePage ? stable : beta;
-            complete = (code == 404 || stable.valid()) && beta.valid();
+            Version preview = manifest == 200 ? Version::parse(tag) : Version{};
+            stablePage = stable.valid() && stable.parts >= preview.parts;
+            latest = stablePage ? stable : preview;
+            complete = (code == 404 || stable.valid()) && preview.valid();
         }
     };
     static constexpr UINT_PTR timer = 715;
@@ -172,7 +180,7 @@ struct UpdateCheck {
             std::string json, tag;
             DWORD a = api.fetch(L"api.github.com", L"/repos/Martinlee-123/StartupTray/releases/latest", json);
             DWORD b = api.fetch(L"raw.githubusercontent.com",
-                                L"/Martinlee-123/StartupTray/main/downloads/latest.txt", tag);
+                                L"/Martinlee-123/StartupTray/main/downloads/candidate.txt", tag);
             (*holder)->compare(a, json, b, tag);
         } catch (...) {
         }

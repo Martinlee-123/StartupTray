@@ -15,7 +15,7 @@ figure{margin:0;min-width:0}header figure{width:53%}figure img{display:block;wid
 <main>
 <nav><b><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#2364de"/><path d="M17 21V8m-7 7 7-7 7 7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 22v4h20v-4" stroke="#65e9dd" fill="none" stroke-width="3"/></svg>StartupTray</b>
 <span><a href="#start">首次使用</a><a href="#restore">恢复开关</a><a href="#privacy">隐私与卸载</a><a href="#en">English</a></span></nav>
-<header id="start"><div><small>WINDOWS 10 / 11 &nbsp; · &nbsp; x64 &nbsp; / &nbsp; 0.9.11 BETA 10</small>
+<header id="start"><div><small>WINDOWS 10 / 11 &nbsp; · &nbsp; x64 &nbsp; / &nbsp; 0.9.12 RC 1</small>
 <h1>决定登录后，<br>哪些应用跟着打开。</h1>
 <p>在四列卡片中查看启动项。点图钉，把常用的开关放进任务栏托盘。点应用名称，查看来源、路径和本地签名检查结果。</p>
 <p><b>第一次使用，先试试 16 个示例。</b></p>
@@ -29,22 +29,26 @@ figure{margin:0;min-width:0}header figure{width:53%}figure img{display:block;wid
 <div class="row"><article><small>02 &nbsp; / &nbsp; HEALTH</small><h2>先核实，再决定是否关闭</h2>
 <p>在侧栏打开「启动体检」。小窗口请先点「工具箱」。缺失文件可能来自卸载残留。多个入口指向同一路径时，先核对各自用途。</p>
 <p>「采样进程占用」显示匹配进程累计 CPU 时间和当前工作集。稍后再采样可查看稳定进程组的区间 CPU 占比。示例数值只用于说明界面。</p></article><figure><img src="data:image/png;base64,{{Impact}}" alt="启动体检和进程采样示例"></figure></div>
-<section><small>03 &nbsp; / &nbsp; SETUP</small><h2>安装与日常使用</h2>
-<ol><li>从旧版切换时，先撤销延迟计划和旧托盘快捷方式，保留本地设置副本，右键托盘图标退出旧版。旧安装版请先卸载。</li>
+<div class="row"><article><small>03 &nbsp; / &nbsp; SOURCES</small><h2>哪些来源没有读到？</h2>
+<p>打开「通知中心 → 读取与备份」，查看各来源的可读条目数和状态。读取失败时的「—」表示数量未知。权限不足时点「Windows 启动设置」核对。</p>
+<p>按 <kbd>F5</kbd> 重新读取并恢复失效的监听。面板隐藏约 20 秒后会自动释放图标和应用信息缓存。</p></article>
+<figure><img src="data:image/png;base64,{{Sources}}" alt="通知中心的启动来源页面"></figure></div>
+<section><small>04 &nbsp; / &nbsp; SETUP</small><h2>安装与日常使用</h2>
+<ol><li>从旧版切换时，先撤销延迟计划和旧托盘快捷方式，保留本地设置副本，右键托盘图标退出旧版。Beta 10 安装版可退出后使用新版 MSI 升级。</li>
 <li>免安装版请完整解压到固定位置。MSI 仅为当前账户安装，完成后从开始菜单打开。两个版本共用当前账户的设置，不要同时运行。</li>
 <li>从托盘打开快捷面板。按 <kbd>Ctrl + ,</kbd> 切换简中、繁中、英文和外观。按 <kbd>Esc</kbd> 返回，按 <kbd>F5</kbd> 刷新。关闭窗口通常会保留托盘图标。</li></ol>
 <p class="note">这是未签名的测试版。手动确认后才会访问 GitHub 检查版本。请核对文件来源。安装不会自动打开随登录启动选项。</p>
-<details open><summary>0.9.11 Beta 10 有哪些变化</summary>
+<details open><summary>搜索与场景操作</summary>
 <p>按 <kbd>Ctrl + F</kbd> 输入 wx 找微信，也可用空格组合关键词。点「精简启动项」预览建议，或在「自定义」中逐项选择。点击「应用更改」并确认才会修改开关。</p>
 <p>打开「通知中心」核对新增应用、重新开启的记录、来源读取情况和本次更新检查结果。体检采样后可按累计 CPU 或内存排序。进程数据不能代表开机耗时。若快捷面板显示读取超时，按 <kbd>F5</kbd> 重试。</p>
 <p>设置页底部可导出、导入配置或恢复默认。配置含应用名称，请妥善保管。右键应用可查看建议、定位文件和打开属性。快捷面板每次打开会重新扫描开关状态，在后台补齐首次加载的应用信息，并复用未变的图标。按 F5 可刷新。常规版会尝试把未处理的异常记在本机 <code>%LOCALAPPDATA%\StartupTray\crash-v1.log</code>，仅含时间、版本和异常码。按 F1 可重看引导。</p></details></section>
-<section id="privacy"><small>04 &nbsp; / &nbsp; LOCAL DATA</small><h2>隐私与卸载</h2>
+<section id="privacy"><small>05 &nbsp; / &nbsp; LOCAL DATA</small><h2>隐私与卸载</h2>
 <p>本工具无遥测或云端同步。常规模式会读取 Run、StartupApproved 和启动文件夹，偏好保存在 <code>%LOCALAPPDATA%\StartupTray</code>。历史、时间线、快照及延迟计划使用当前用户 DPAPI 加密。关闭提醒会停止监听，启动及刷新时仍可记录差异。时间线显示检测时间，无法判定操作人。</p>
 <p>延迟启动会关闭原开关。应用变动、已在运行或等待逾期超过 30 秒时，可能跳过本次启动。<b>移动、停用或卸载本工具前，请先在「延迟启动」逐项取消延迟并恢复开关。</b> 若目标已变化，手动核对原开关。</p>
 <p>撤销自行添加的托盘启动快捷方式，右键托盘图标退出。MSI 版从「已安装的应用」卸载，免安装版删除解压目录。卸载保留本地数据和你对其他应用已经作出的修改。</p></section>
 <section id="en" lang="en"><small>ENGLISH &nbsp; / &nbsp; QUICK START</small><h2>Try the demo first</h2>
-<p>Extract the portable ZIP and open <code>Try-Demo.cmd</code> or run <code>.\StartupTray.exe --demo</code> in the app folder. Follow the dashed box for six short tips. Press Esc to skip or F1 to replay. The demo resets on exit. Use <code>Open-Manager.cmd</code> to see the dashboard with real startup entries. The optional per-user MSI adds a Start menu shortcut. This beta is unsigned. You can check GitHub manually from Settings. Export, import and reset are at the bottom of Settings. Exported files contain app names and should be kept private.</p>
+<p>Extract the portable ZIP and open <code>Try-Demo.cmd</code> or run <code>.\StartupTray.exe --demo</code> in the app folder. Follow the dashed box for six short tips. Press Esc to skip or F1 to replay. The demo resets on exit. Use <code>Open-Manager.cmd</code> to see the dashboard with real startup entries. The optional per-user MSI adds a Start menu shortcut. This release candidate is unsigned. You can check GitHub manually from Settings. Export, import and reset are at the bottom of Settings. Exported files contain app names and should be kept private.</p>
 <p>Use <kbd>Ctrl + L</kbd> for activity and manual snapshots, <kbd>Ctrl + H</kbd> for the last 100 operations, <kbd>Ctrl + T</kbd> for Toolbox and <kbd>Ctrl + ,</kbd> for settings. Open Notifications for new apps, re-enabled entries, diagnostics and the latest update check. Try Custom in Profiles to build your own set of choices. Health sorts sampled processes by CPU time or RAM. Changes are recorded locally. Turning alerts off stops monitoring. Refreshing can still record changes.</p>
 <p>Delays turn off the original startup switch. Cancel delays and restore each switch before moving, disabling or uninstalling StartupTray. Remove the login shortcut if you added it. Exit from the tray, then uninstall via Windows Settings or remove the portable folder. Preferences, history and other apps’ switches remain in place.</p></section>
-<div class="meta"><span>StartupTray &nbsp; · &nbsp; 0.9.11.10 &nbsp; · &nbsp; 2026-12-28</span><a href="#start">回到顶部 ↑</a></div></main>
+<div class="meta"><span>StartupTray &nbsp; · &nbsp; 0.9.12.1 &nbsp; · &nbsp; 2026-12-28</span><a href="#start">回到顶部 ↑</a></div></main>
 </html>

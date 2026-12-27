@@ -58,7 +58,7 @@ def sql(db,query,values=(),read=False):
         close(view)
 def author(dest,src,tmp):
     if dest.exists(): raise FileExistsError(dest)
-    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.11.10'),('HelpPage','START.HTM|Start.html',None)]
+    files=[('AppExe','STTRAY.EXE|StartupTray.exe','0.9.12.1'),('HelpPage','START.HTM|Start.html',None)]
     ddf=tmp/'cab.ddf'
     ddf.write_text('\n'.join(['.OPTION EXPLICIT','.Set Cabinet=on','.Set Compress=on',
         '.Set CompressionType=MSZIP','.Set CabinetNameTemplate=payload.cab','.Set DiskDirectoryTemplate=.',
@@ -82,7 +82,7 @@ def author(dest,src,tmp):
     try:
         summary=u()
         check(msi.MsiGetSummaryInformationW(db,None,12,c.byref(summary)),'summary')
-        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.11 Beta 10'),
+        for pid,val in [(1,1252),(2,'Installation Database'),(3,'StartupTray 0.9.12 RC 1'),
                         (4,'StartupTray'),(7,'x64;1033'),(9,'{'+str(uuid.uuid4()).upper()+'}'),(14,500),
                         (15,10),(18,'StartupTray Packaging'),(19,2)]:
             kind=30 if isinstance(val,str) else (2 if pid==1 else 3)
@@ -91,17 +91,17 @@ def author(dest,src,tmp):
         check(msi.MsiSummaryInfoPersist(summary),'persist summary')
         close(summary)
         table('Property','Property CHAR(72) NOT NULL,Value CHAR(0) NOT NULL LOCALIZABLE','Property',[
-            ('ProductCode','{2B8D419B-62AB-44C4-8C45-DAE99BF03AC2}'),
+            ('ProductCode','{2457B461-ED28-44F5-9946-21D8EDAF9606}'),
             ('UpgradeCode','{9A58499E-C86F-4BF7-953B-632708E9421B}'),
-            ('ProductName','StartupTray 0.9.11 Beta 10 (x64)'),('Manufacturer','StartupTray'),
-            ('ProductLanguage','1033'),('ProductVersion','0.9.11'),('INSTALLLEVEL','1'),
+            ('ProductName','StartupTray 0.9.12 RC 1 (x64)'),('Manufacturer','StartupTray'),
+            ('ProductLanguage','1033'),('ProductVersion','0.9.12'),('INSTALLLEVEL','1'),
             ('SecureCustomProperties','ST_OLDER;ST_NEWER'),
             ('ARPNOMODIFY','1'),('MSIRESTARTMANAGERCONTROL','Disable'),('REBOOT','ReallySuppress')])
         # Use the three-field MSI version. Detect newer versions without removing them.
         upgrade='{9A58499E-C86F-4BF7-953B-632708E9421B}'
         table('Upgrade','UpgradeCode CHAR(38) NOT NULL,VersionMin CHAR(20),VersionMax CHAR(20),Language CHAR(255),Attributes SHORT NOT NULL,Remove CHAR(255),ActionProperty CHAR(72) NOT NULL','UpgradeCode VersionMin VersionMax Language Attributes',[
-            (upgrade,None,'0.9.11',None,0,None,'ST_OLDER'),
-            (upgrade,'0.9.11',None,None,258,None,'ST_NEWER')])
+            (upgrade,None,'0.9.12',None,0,None,'ST_OLDER'),
+            (upgrade,'0.9.12',None,None,258,None,'ST_NEWER')])
         table('LaunchCondition','Condition CHAR(255) NOT NULL,Description CHAR(255) NOT NULL LOCALIZABLE','Condition',[
             ('Installed OR NOT ST_NEWER','A newer or equal version is installed. Exit Setup.'),
             ('Installed OR (VersionNT64 AND NOT ALLUSERS)','Install for the current user on Windows x64.')])
@@ -150,10 +150,10 @@ def verify(dest,src,tmp):
         assert rows('SELECT @Directory_@, @Target@ FROM @Shortcut@')==[('ProgramMenuFolder','[#AppExe]')]
         assert rows('SELECT @FileName@ FROM @RemoveFile@')==[('',)]
         props=dict(rows('SELECT @Property@, @Value@ FROM @Property@'))
-        assert 'ALLUSERS' not in props and props['ProductVersion']=='0.9.11'
+        assert 'ALLUSERS' not in props and props['ProductVersion']=='0.9.12'
         assert props['SecureCustomProperties']=='ST_OLDER;ST_NEWER'
         assert set(rows('SELECT @UpgradeCode@, @VersionMin@, @VersionMax@, @Attributes@, @ActionProperty@ FROM @Upgrade@'))=={
-            (props['UpgradeCode'],'','0.9.11','0','ST_OLDER'),(props['UpgradeCode'],'0.9.11','','258','ST_NEWER')}
+            (props['UpgradeCode'],'','0.9.12','0','ST_OLDER'),(props['UpgradeCode'],'0.9.12','','258','ST_NEWER')}
         schedule={a:(b,int(c)) for a,b,c in rows('SELECT @Action@, @Condition@, @Sequence@ FROM @InstallExecuteSequence@')}
         assert schedule['FindRelatedProducts'][1]<schedule['LaunchConditions'][1]
         assert schedule['InstallInitialize'][1]<schedule['RemoveExistingProducts'][1]<schedule['ProcessComponents'][1]

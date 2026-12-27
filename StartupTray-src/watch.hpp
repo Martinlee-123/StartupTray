@@ -117,6 +117,20 @@ struct StartupWatcher {
         system.start(Machine);
         rebuild();
     }
+    // Repair only missing subscriptions. Rebuilding a healthy watch could swallow a pending change.
+    void retrySource(Source src) {
+        if (!sources[src].event)
+            watch(src);
+    }
+    void retryMissing() {
+        for (auto src : {User, Personal, Machine, Machine32, Shared})
+            retrySource(src);
+        if (!perUser.event)
+            perUser.start(User);
+        if (!system.event)
+            system.start(Machine);
+        rebuild();
+    }
     void stop() {
         perUser.close();
         system.close();

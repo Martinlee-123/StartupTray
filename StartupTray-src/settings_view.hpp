@@ -40,7 +40,7 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
                            : tr(L"设置保存在当前 Windows 账户下", L"Saved locally for this Windows account"),
                {left + 63, 98, span - 220, 24}, 13, p.muted);
         g.round({right - 151, 77, 140, 32}, 15, p.soft);
-        g.text(L"v0.9.11  Beta 10", {right - 151, 77, 140, 32}, 13, p.active, true, DT_CENTER);
+        g.text(L"v0.9.12  RC 1", {right - 151, 77, 140, 32}, 13, p.active, true, DT_CENTER);
     }
     const auto& prefs = preferences.value;
     auto panel = [&](int index, const wchar_t* name, const wchar_t* hint) {

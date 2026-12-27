@@ -137,7 +137,7 @@ inline void Client::transferConfig(Action action) {
 }
 inline void Client::checkVersion() {
     if (model.demo) {
-        notify(tr(L"演示模式不会联网，当前为 Beta 10", L"Offline demo. Version 0.9.11 Beta 10."));
+        notify(tr(L"演示模式不会联网，当前为 RC 1", L"Offline demo. Version 0.9.12 RC 1."));
         return;
     }
     if (updateStatus == UpdateStatus::Newer) {
@@ -151,9 +151,9 @@ inline void Client::checkVersion() {
     busy = true;
     bool go = confirmAction(
         tr(L"版本与更新", L"Version and updates"),
-        tr(L"StartupTray 0.9.11 Beta 10（未签名）\n\n现在访问 GitHub 检查正式版与测试版？"
+        tr(L"StartupTray 0.9.12 RC 1（未签名）\n\n现在访问 GitHub 检查正式版与候选版？"
            L"只获取公开版本信息，不上传应用清单，不自动下载安装。",
-           L"StartupTray 0.9.11 Beta 10 (unsigned)\n\nCheck GitHub for stable and beta versions?"
+           L"StartupTray 0.9.12 RC 1 (unsigned)\n\nCheck GitHub for stable and candidate versions?"
            L" No app list is sent. Nothing will be installed."));
     busy = false;
     if (!go)
@@ -177,7 +177,7 @@ inline void Client::checkFinished() {
         KillTimer(host, UpdateCheck::timer);
     const auto result = ready && updateCheck.state ? *updateCheck.state : UpdateCheck::Result{};
     updateCheck.close();
-    const bool newer = result.latest.valid() && result.latest.parts > Version::parse("v0.9.11-beta.10").parts;
+    const bool newer = result.latest.valid() && result.latest.parts > Version::parse("v0.9.12-rc.1").parts;
     availableVersion = newer ? result.latest.label() : L"";
     limitedCheck = !result.complete;
     stableLink = result.stablePage;

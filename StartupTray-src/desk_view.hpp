@@ -20,7 +20,7 @@ inline void Screen::refreshDesk() {
         trend.count(model.journal.records, trend.days);
         return;
     }
-    if (tab == GuideTab || tab == AlertsTab)
+    if (tab == GuideTab || tab == AlertsTab || tab == SourcesTab)
         return;
     if (tab == NewTab) {
         for (int i = 0; i < int(model.db.entries.size()); ++i)
@@ -126,7 +126,7 @@ inline void Screen::drawAlerts(Canvas& g, const Palette& p) {
          preview() ? tr(L"演示使用示例数据，未扫描本机", L"Sample data only. No live scan.")
                    : scanSummary() + (partial() ? tr(L" · 有提示，请核对", L" · Review diagnostics")
                                                 : tr(L" · 暂无异常提示", L" · No warnings")),
-         {Problem}, partial());
+         {Desk, SourcesTab}, partial());
     card(3, Glyph::Options, tr(L"版本与更新", L"Version and updates"),
          updateStatus != UpdateStatus::Idle ? updateSummary()
          : preview() ? tr(L"演示模式不联网", L"Offline demo")
@@ -137,7 +137,69 @@ inline void Screen::drawAlerts(Canvas& g, const Palette& p) {
                : note,
            {left, h - 43, span, 37}, 12, fail ? p.alert : p.muted);
 }
+inline void Screen::drawSources(Canvas& g, const Palette& p) {
+    const int w = width, h = height;
+    const int left = std::max(20, (w - 790) / 2), span = w - 2 * left, right = w - left;
+    const bool compact = h < 490;
+    auto button = [&](Target t, Box b, const Str& title) {
+        g.round(b, 9, control(t, b) ? p.hover : p.soft);
+        g.text(title, b, 13, p.active, true, DT_CENTER);
+    };
+    button({Desk, AlertsTab}, {left, 13, 96, 35}, tr(L"‹ 通知中心", L"‹ Alerts"));
+    g.text(tr(L"启动来源", L"Startup sources"), {left + 110, 7, span - 240, 46}, 21, p.ink, true);
+    button({Refresh}, {right - 112, 13, 112, 35}, tr(L"重新读取  F5", L"Retry  F5"));
+    const int summaryHeight = compact ? 41 : 69;
+    g.wash({left, 59, span, summaryHeight}, p.soft, blend(p.bg, p.soft, 44), 12);
+    const auto summary =
+        model.demo ? tr(L"演示模式 · 仅示例数据", L"Demo · sample data only") : scanSummary();
+    g.text(summary, {left + 16, 59, span - 32, compact ? 41 : 39}, 15, p.ink, true);
+    if (!compact)
+        g.text(model.db.incomplete ? tr(L"未读的项目可能仍在自启动。请在 Windows 设置中核对。",
+                                        L"Unread apps may still start. Review them in Windows Settings.")
+                                   : tr(L"数量为各来源的条目数，开关状态未知的条目单独标出。",
+                                        L"Counts include entries with unknown switch states."),
+               {left + 16, 92, span - 32, 27}, 12, model.db.incomplete ? p.alert : p.muted);
+    std::array<int, 5> counts{}, unknown{};
+    for (const auto& e : model.db.entries) {
+        ++counts[e.src];
+        unknown[e.src] += !e.state.known();
+    }
+    const int top = 68 + summaryHeight, pitch = std::min(83, (h - top - 56) / 5);
+    for (int i = 0; i < 5; ++i) {
+        const auto source = Source(i);
+        const bool failed = (model.db.incomplete & (1u << i)) != 0;
+        const bool denied = (model.db.denied & (1u << i)) != 0;
+        const int y = top + pitch * i, mid = y + (pitch - 6) / 2;
+        g.panel({left, y, span, pitch - 6}, p, false, 10);
+        const auto tone = failed ? p.alert : p.active;
+        symbol(g, folder(source) ? Glyph::Folder : Glyph::Layers, left + 28, mid, tone);
+        g.text(label(source), {left + 54, mid - 14, span - 348, 28}, 14, p.ink, true);
+        Str state;
+        if (failed) {
+            state = denied ? tr(L"拒绝访问", L"Access denied") : tr(L"未读完整", L"Incomplete");
+            if (auto code = model.db.sourceError[i])
+                state += L" (" + to_wstring(code) + L")";
+        } else if (unknown[i])
+            state = tr(L"状态未知 ", L"Unknown ") + to_wstring(unknown[i]);
+        else
+            state = model.demo ? tr(L"示例", L"Sample") : tr(L"读取完成", L"Complete");
+        Str amount = failed && !counts[i] ? L"—" : to_wstring(counts[i]) + tr(L" 项", L" items");
+        g.text(amount, {right - 295, mid - 14, 95, 28}, 13, p.muted, false, DT_RIGHT);
+        g.text(state, {right - 192, mid - 14, 174, 28}, 13, failed || unknown[i] ? p.alert : p.active, true,
+               DT_RIGHT);
+    }
+    button({Problem}, {left, h - 45, 161, 34}, tr(L"读取与备份详情", L"Scan and backup"));
+    if (!model.demo)
+        button({Windows}, {right - 195, h - 45, 195, 34},
+               tr(L"Windows 启动设置  ↗", L"Windows startup settings"));
+    if (!note.empty())
+        g.text(note, {left + 172, h - 45, span - 382, 34}, 12, fail ? p.alert : p.muted);
+}
 inline void Screen::drawDesk(Canvas& g, const Palette& p) {
+    if (tab == SourcesTab) {
+        drawSources(g, p);
+        return;
+    }
     if (tab == AlertsTab) {
         drawAlerts(g, p);
         return;

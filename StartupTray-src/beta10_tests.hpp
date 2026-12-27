@@ -32,14 +32,14 @@ static void beta10Tests() {
         ui.checkFinished();
         CHECK(!ui.updateCheck.handle && !ui.updateCheck.state);
     };
-    result(404, "", 200, "v0.9.11-beta.10");
+    result(404, "", 200, "v0.9.12-rc.1");
     CHECK(ui.updateStatus == Screen::UpdateStatus::Current);
-    result(403, "", 200, "v0.9.11-beta.11");
+    result(403, "", 200, "v0.9.12-rc.2");
     CHECK(ui.updateStatus == Screen::UpdateStatus::Newer && ui.limitedCheck && !ui.stableLink);
     ui.full = true;
     ui.section = Screen::settings;
-    CHECK(ui.updateSummary().find(L"0.9.11 Beta 11") != Str::npos && !ui.updateTitle().empty());
-    result(200, R"({"tag_name":"v1.0.0"})", 200, "v0.9.11-beta.10");
+    CHECK(ui.updateSummary().find(L"0.9.12 RC 2") != Str::npos && !ui.updateTitle().empty());
+    result(200, R"({"tag_name":"v1.0.0"})", 200, "v0.9.12-rc.1");
     CHECK(ui.updateStatus == Screen::UpdateStatus::Newer && !ui.limitedCheck && ui.stableLink);
     result(404, "", 503, "");
     CHECK(ui.updateStatus == Screen::UpdateStatus::Unknown && ui.availableVersion.empty());

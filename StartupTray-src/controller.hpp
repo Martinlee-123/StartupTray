@@ -108,10 +108,10 @@ struct Client : Screen {
         useEnglish = preferences.value.english();
         useTraditional = preferences.value.traditional();
         SetWindowTextW(quick, tr(L"开机自启动", L"StartupTray"));
-        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 10   ·   演示模式（仅示例）",
-                                               L"StartupTray Beta 10   ·   Demo (sample data)")
-                                          : tr(L"StartupTray Beta 10   ·   详细管理",
-                                               L"StartupTray Beta 10   ·   Startup apps"));
+        SetWindowTextW(details, preview() ? tr(L"StartupTray RC 1   ·   演示模式（仅示例）",
+                                               L"StartupTray RC 1   ·   Demo (sample data)")
+                                          : tr(L"StartupTray RC 1   ·   详细管理",
+                                               L"StartupTray RC 1   ·   Startup apps"));
         SendMessageW(edit, EM_SETCUEBANNER, TRUE,
                      LPARAM(tr(L"应用、拼音首字母或路径", L"Apps, initials or paths")));
         resetEditFont();
@@ -492,6 +492,20 @@ struct Client : Screen {
         if (vk == VK_RETURN || vk == VK_SPACE)
             act(focus.act == TourSkip || focus.act == TourBack ? focus : Target{TourNext});
     }
+    void expirePanelCache() {
+        // A queued timer can arrive after reopening the window.
+        if (IsWindowVisible(current()))
+            return;
+        snapshot.clear();
+        cache.images.clear();
+        model.identityCache.files.clear();
+        model.identityCache.links.clear();
+        if (cache.defer) {
+            pinRead.discard();
+            cache.defer = false;
+            KillTimer(host, pinPoll);
+        }
+    }
     void hide() {
         if (touring())
             endTour(false);
@@ -505,8 +519,8 @@ struct Client : Screen {
         ShowWindow(current(), SW_HIDE);
         profiles.plan.clear();
         cache.trim(8);
-        if (snapshot.image && !SetTimer(host, expireQuick, 20000, nullptr))
-            snapshot.clear();
+        if (!SetTimer(host, expireQuick, 20000, nullptr))
+            expirePanelCache();
         hover = {};
         focus = {};
         pressed = {};
@@ -995,11 +1009,11 @@ struct Client : Screen {
                 tr(L"演示模式使用示例数据。修改仅在本窗口生效，退出演示即清空。不会扫描或修改实际启动项。",
                    L"This demo uses samples. Changes are held in memory until the window closes. Real "
                    L"startup items are never scanned or modified."),
-                L"StartupTray   0.9.11 Beta 10", MB_ICONINFORMATION | MB_OK);
+                L"StartupTray   0.9.12 RC 1", MB_ICONINFORMATION | MB_OK);
             return;
         }
-        Str msg = tr(L"StartupTray   0.9.11 Beta 10\n\n本次检测到 ",
-                     L"StartupTray   0.9.11 Beta 10\n\nStartup items found  ") +
+        Str msg = tr(L"StartupTray   0.9.12 RC 1\n\n本次检测到 ",
+                     L"StartupTray   0.9.12 RC 1\n\nStartup items found  ") +
                   to_wstring(model.db.entries.size()) + tr(L" 项。\n", L".\n");
         msg += scanSummary() + L"\n";
         if (model.db.incomplete)
@@ -1284,6 +1298,8 @@ struct Client : Screen {
                 }
             }
             if (!model.demo) {
+                if (reminders && !alertError)
+                    watcher.retryMissing();
                 if (model.journal.failed)
                     model.journal.start();
                 incidentCount = 0;
@@ -1409,7 +1425,7 @@ struct Client : Screen {
         if (workspace() && (vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT)) {
             if (vk == VK_UP || vk == VK_DOWN)
                 roll(offset + (vk == VK_UP ? -1 : 1));
-            else if (tab != NewTab && tab != AlertsTab)
+            else if (tab != NewTab && tab != AlertsTab && tab != SourcesTab)
                 act({Desk, std::clamp(tab + (vk == VK_RIGHT ? 1 : -1), 0, int(LogTab))});
             return;
         }
@@ -1436,7 +1452,9 @@ struct Client : Screen {
             return;
         }
         if (vk == VK_ESCAPE) {
-            if (full && !query.empty())
+            if (workspace() && tab == SourcesTab)
+                act({Desk, AlertsTab});
+            else if (full && !query.empty())
                 act({Clear});
             else if (full && !overview())
                 act({OpenGroup, home});

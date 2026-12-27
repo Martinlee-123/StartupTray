@@ -48,8 +48,13 @@ static void quickCacheTests() {
     CHECK(!hasUndo());
     app.hide();
     CHECK(app.cache.images.size() <= 8);
+    app.model.identityCache.files[L"example.exe"] = {};
+    app.model.identityCache.links[L"example.lnk"] = {};
+    const auto savedPins = app.model.pins.ids;
     SendMessageW(app.host, WM_TIMER, Screen::expireQuick, 0);
-    CHECK(!app.snapshot.image);
+    CHECK(!app.snapshot.image && app.cache.images.empty());
+    CHECK(app.model.identityCache.files.empty() && app.model.identityCache.links.empty());
+    CHECK(app.model.pins.ids == savedPins);
     app.show(false);
     draw();
     app.act({Refresh});
@@ -119,7 +124,7 @@ static void crashLogTests(const Str& dir) {
     CHECK(bytesFromFile(name, content, CrashLog::limit));
     std::string line(content.begin(), content.end());
     CHECK(line.find("StartupTray crash log v1\r\n") == 0);
-    CHECK(line.find("Z 0.9.11.10 SEH 0xC0000005\r\n") != std::string::npos);
+    CHECK(line.find("Z 0.9.12.1 SEH 0xC0000005\r\n") != std::string::npos);
     CHECK(line.find('\\') == std::string::npos && line.find(".exe") == std::string::npos);
     auto file = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     CHECK(file != INVALID_HANDLE_VALUE);

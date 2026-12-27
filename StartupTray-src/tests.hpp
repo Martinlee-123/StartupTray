@@ -519,8 +519,14 @@ static void privateHive() {
         CHECK(changed() == 0 && alerts.size() == 1);
         CHECK(!RegDeleteValueW(sample.h, L"NewItem"));
         CHECK(changed() == 0 && alerts.empty());
+        auto pending = watcher.sources[User].event;
+        CHECK(!watcher.watch(Personal));
         CHECK(CreateDirectoryW(testFolder.c_str(), nullptr));
-        CHECK(watcher.watch(Personal));
+        watcher.retrySource(User);
+        watcher.retrySource(Personal);
+        CHECK(watcher.sources[User].event == pending && watcher.sources[Personal].event &&
+              watcher.count == 2);
+        puts("PASS restored missing subscription while preserving healthy watch.");
         Str marker = testFolder + L"\\test.txt";
         HANDLE temp = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
                                   FILE_ATTRIBUTE_NORMAL, nullptr);

@@ -7,7 +7,7 @@ inline void Screen::drawRail(Canvas& g, const Palette& p) {
     g.fill({-1, 0, 1, h + 2}, p.edge);
     g.brand(x + 15, 20, 34);
     g.text(L"StartupTray", {x + 56, 14, rail - 59, 27}, rail < 190 ? 15 : 17, p.ink, true);
-    g.text(L"v0.9.11   Beta 10", {x + 57, 38, rail - 62, 19}, 12, p.muted);
+    g.text(L"v0.9.12   RC 1", {x + 57, 38, rail - 62, 19}, 12, p.muted);
     const int pitch = std::clamp((h - (h >= 573 ? 226 : 152)) / 12, 28, 47);
     const bool spacious = h >= 573;
     int y = spacious ? 82 : 69;
@@ -32,7 +32,8 @@ inline void Screen::drawRail(Canvas& g, const Palette& p) {
         y += pitch;
     };
     auto deskLink = [&](int page, Glyph icon, const wchar_t* name) {
-        link({Desk, page == ProfilesTab ? -1 : page}, icon, name, workspace() && tab == page);
+        link({Desk, page == ProfilesTab ? -1 : page}, icon, name,
+             workspace() && (tab == page || (tab == SourcesTab && page == AlertsTab)));
     };
     sectionLabel(tr(L"管理", L"Manage"));
     link({OpenGroup, home}, Glyph::Home, tr(L"启动概览", L"Overview"), overview());
@@ -216,7 +217,7 @@ inline void Screen::drawHeader(Canvas& g, const Palette& p) {
         Box b{bx, 96, 136, 38};
         Target main = unread.empty() ? Target{Desk, HealthTab} : Target{ReviewNew};
         if (alert) {
-            link({Problem}, {bx - 5, 81, 146, 26},
+            link(model.db.incomplete ? Target{Desk, SourcesTab} : Target{Problem}, {bx - 5, 81, 146, 26},
                  model.db.incomplete ? scanSummary()
                  : unknown           ? tr(L"状态未知  ", L"Unknown  ") + to_wstring(unknown)
                                      : tr(L"查看读取提示", L"Scan status"),

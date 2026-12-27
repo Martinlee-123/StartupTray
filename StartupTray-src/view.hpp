@@ -175,7 +175,7 @@ struct Screen {
     }
     bool showingSettings() const { return full && section == settings; }
     static constexpr int desk = -6;
-    enum Tab { ProfilesTab, HealthTab, DelayTab, TrendTab, GuideTab, LogTab, NewTab, AlertsTab };
+    enum Tab { ProfilesTab, HealthTab, DelayTab, TrendTab, GuideTab, LogTab, NewTab, AlertsTab, SourcesTab };
     int tab = ProfilesTab;
     QuickKey hotkey;
     Profiles profiles;
@@ -205,6 +205,7 @@ struct Screen {
     }
     void drawRail(Canvas& g, const Palette& p);
     void drawAlerts(Canvas& g, const Palette& p);
+    void drawSources(Canvas& g, const Palette& p);
     void drawHeader(Canvas& g, const Palette& p);
     void drawQuickHeader(Canvas& g, const Palette& p);
     void drawApp(Canvas& g, const Palette& p, int idx, int j, bool hot);
