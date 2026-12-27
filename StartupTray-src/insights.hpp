@@ -164,7 +164,10 @@ inline Str digestName(const Digest& value) {
     return result;
 }
 inline Str profileName(int k) {
-    return k == 0 ? tr(L"办公", L"Work") : k == 1 ? tr(L"游戏", L"Gaming") : tr(L"精简", L"Minimal");
+    return k == 0   ? tr(L"办公", L"Work")
+           : k == 1 ? tr(L"游戏", L"Gaming")
+           : k == 2 ? tr(L"精简", L"Minimal")
+                    : tr(L"自定义", L"Custom");
 }
 inline bool profileAllowed(const Entry& e, Health health) {
     if (!e.writable() || all(e.src) || health != Health::Present)

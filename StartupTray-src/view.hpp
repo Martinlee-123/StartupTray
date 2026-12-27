@@ -46,6 +46,7 @@ enum Action {
     TourSpot,
     SetHotkey,
     Desk,
+    PreviewMinimal,
     ProfileMode,
     Choice,
     ApplyProfile,
@@ -65,6 +66,7 @@ enum Action {
     RevertDelta,
     SelectLog,
     ReadImpact,
+    SortUsage,
     ChooseAccent,
     ChooseDensity,
     ChooseGlass,
@@ -137,9 +139,43 @@ struct Screen {
     int section = home;
     bool showingHistory() const { return full && section == past; }
     static constexpr int settings = -5;
+    enum class UpdateStatus { Idle, Checking, Current, Newer, Unknown };
+    UpdateStatus updateStatus = UpdateStatus::Idle;
+    Str availableVersion;
+    bool stableLink = false, limitedCheck = false;
+    Str updateTitle() const {
+        switch (updateStatus) {
+        case UpdateStatus::Checking:
+            return tr(L"正在检查…", L"Checking…");
+        case UpdateStatus::Current:
+            return tr(L"已是最新 · 再查", L"Up to date · Recheck");
+        case UpdateStatus::Newer:
+            return tr(L"查看新版 ↗", L"View update");
+        case UpdateStatus::Unknown:
+            return tr(L"检查失败 · 重试", L"Check failed · Retry");
+        default:
+            return tr(L"版本与更新", L"Version and updates");
+        }
+    }
+    Str updateSummary() const {
+        switch (updateStatus) {
+        case UpdateStatus::Checking:
+            return tr(L"正在检查 GitHub 版本…", L"Checking GitHub…");
+        case UpdateStatus::Current:
+            return tr(L"上次检查时已是最新版", L"Up to date at last check");
+        case UpdateStatus::Newer:
+            return tr(L"发现新版 ", L"Available: ") + availableVersion +
+                   (limitedCheck ? tr(L" · 部分来源不可用", L" · Partial check") : L"");
+        case UpdateStatus::Unknown:
+            return tr(L"暂时无法确认最新版本，请检查网络后重试",
+                      L"Version unknown. Check your connection and retry.");
+        default:
+            return {};
+        }
+    }
     bool showingSettings() const { return full && section == settings; }
     static constexpr int desk = -6;
-    enum Tab { ProfilesTab, HealthTab, DelayTab, TrendTab, GuideTab, LogTab, NewTab };
+    enum Tab { ProfilesTab, HealthTab, DelayTab, TrendTab, GuideTab, LogTab, NewTab, AlertsTab };
     int tab = ProfilesTab;
     QuickKey hotkey;
     Profiles profiles;
@@ -148,6 +184,7 @@ struct Screen {
     Timeline timeline;
     int logFilter = 0;
     Audit audit;
+    int usageOrder = 0; // Health priority, cumulative CPU, working set.
     int incidentCount = 0;
     int missing = 0, uncertain = 0;
     bool loginReady = false;
@@ -167,6 +204,7 @@ struct Screen {
         return hover == t || focus == t || pressed == t;
     }
     void drawRail(Canvas& g, const Palette& p);
+    void drawAlerts(Canvas& g, const Palette& p);
     void drawHeader(Canvas& g, const Palette& p);
     void drawQuickHeader(Canvas& g, const Palette& p);
     void drawApp(Canvas& g, const Palette& p, int idx, int j, bool hot);
@@ -435,16 +473,24 @@ struct Screen {
             invalidate();
         }
     }
+    Str sourceFraction() const {
+        unsigned count = 0;
+        for (int i = User; i <= Shared; ++i)
+            if (!(model.db.incomplete & (1u << i)))
+                ++count;
+        return to_wstring(count) + L"/5";
+    }
+    Str scanSummary() const { return tr(L"已读来源 ", L"Sources read ") + sourceFraction(); }
     bool partial() const {
         return timeline.archive.failed || timeline.backup.failed || incidentCount || preferences.failed ||
                preferences.backupFailed || alertError || model.journal.failed || model.pinError ||
-               model.categoryError || !model.db.issues.empty();
+               model.categoryError || model.db.incomplete || !model.db.issues.empty();
     }
     // Build the key from current presentation data, never from the previous inventory.
     // Keep icons validated and restore hit regions together with their pixels.
     void paint(Canvas& g) {
         BITMAP bmp{};
-        if (full || cache.defer || rail || (motionAt && !motionItem.empty()) || drag >= 0 ||
+        if (full || cache.placeholderOnly() || rail || (motionAt && !motionItem.empty()) || drag >= 0 ||
             hover.act != None || pressed.act != None || focus.act != None || !note.empty() || fail ||
             rows.size() > 64 || !GetObjectW(GetCurrentObject(g.dc, OBJ_BITMAP), sizeof(bmp), &bmp) ||
             bmp.bmWidth <= 0 || bmp.bmHeight <= 0 || 1LL * bmp.bmWidth * bmp.bmHeight > 524288) {
@@ -468,6 +514,7 @@ struct Screen {
         add(firstUse);
         add(!model.history.empty());
         add(partial());
+        add(model.db.incomplete);
         add(!model.db.issues.empty());
         add(model.journal.failed);
         add(preferences.failed || alertError);
@@ -630,7 +677,10 @@ struct Screen {
                           : note;
         if (warning || fail) {
             block({x - 4, fy - 17, limit - x + 3, 34}, Problem);
-            caption = tr(L"提示  ", L"Note  ") + caption;
+            if (warning && model.db.incomplete && !model.journal.failed && !preferences.failed && !alertError)
+                caption = scanSummary();
+            else
+                caption = tr(L"提示  ", L"Note  ") + caption;
         }
         if (firstUse && !warning && !fail && note.empty() && model.history.empty()) {
             block({x - 4, fy - 17, std::min(152, limit - x), 34}, StartTour);

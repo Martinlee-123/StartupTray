@@ -110,8 +110,35 @@ static void nextTests() {
     app.act({Desk, Screen::HealthTab});
     frame(nullptr, 925, 720, 96, false);
     click(ReadImpact);
-    frame(L"Impact.png", 925, 710, 96, false);
-    app.act({Desk, Screen::LogTab});
+    frame(nullptr, 925, 710, 96, false);
+    for (int mode : {1, 2, 0}) {
+        click(SortUsage, mode);
+        CHECK(app.usageOrder == mode && !app.rows.empty());
+        if (mode) {
+            ULONGLONG previous = ~ULONGLONG(0);
+            bool missing = false;
+            for (int i : app.rows) {
+                const auto& entry = app.model.db.entries[i];
+                auto sample = app.audit.samples.find(lower(appPath(entry)));
+                if (sample == app.audit.samples.end() || !sample->second.count) {
+                    missing = true;
+                    continue;
+                }
+                auto value = mode == 1 ? sample->second.cpu : sample->second.ram;
+                CHECK(!missing && value <= previous);
+                previous = value;
+            }
+        }
+        frame(mode == 1 ? L"Impact.png" : nullptr, 925, 710, 96, false);
+    }
+    click(Desk, Screen::AlertsTab);
+    CHECK(app.workspace() && app.tab == Screen::AlertsTab && app.rows.empty());
+    frame(L"Alerts.png", 970, 705, 96, false);
+    frame(nullptr, 655, 390, 144, true);
+    click(SelectLog, 2);
+    CHECK(app.workspace() && app.tab == Screen::LogTab && app.logFilter == 2);
+    app.logFilter = 0;
+    app.updateRows();
     app.notify(L"");
     frame(L"Timeline-Dark.png", 917, 705, 120, true);
     for (bool en : {true, false}) {

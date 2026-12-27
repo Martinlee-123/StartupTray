@@ -246,6 +246,7 @@ static void dragCard(Box source, Box dest, bool cancel = false) {
 #include "classification_tests.hpp"
 #include "beta5_tests.hpp"
 #include "beta8_tests.hpp"
+#include "beta10_tests.hpp"
 static void ui() {
     seed(app.model);
     CHECK(createUI(GetModuleHandleW(nullptr)));
@@ -465,6 +466,7 @@ static void privateHive() {
     CHECK(CreateDirectoryW(dir.c_str(), nullptr));
     crashLogTests(dir);
     updateTests();
+    beta10Tests();
     configTests(dir);
     Str file = dir + L"\\fixture.hiv";
     testFolder = dir + L"\\Links";

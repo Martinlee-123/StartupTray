@@ -113,7 +113,7 @@ struct UpdateCheck {
                 }
             };
             Internet session{
-                Open(L"StartupTray/0.9.10", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
+                Open(L"StartupTray/0.9.11", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
                 CloseHandle};
             if (!session.h || !SetTimeouts(session.h, 2000, 3000, 3000, 4000))
                 return 0;

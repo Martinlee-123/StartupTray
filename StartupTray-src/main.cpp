@@ -460,7 +460,7 @@ bool ensurePanels(bool detailed) {
     int height = std::min<int>(MulDiv(824, d, 96), a.bottom - a.top - 24);
     app.details =
         CreateWindowExW(WS_EX_APPWINDOW, className,
-                        tr(L"StartupTray Beta 8   ·   详细管理", L"StartupTray Beta 8   ·   Startup apps"),
+                        tr(L"StartupTray Beta 10   ·   详细管理", L"StartupTray Beta 10   ·   Startup apps"),
                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, (a.right + a.left - width) / 2,
                         (a.top + a.bottom - height) / 2, width, height, nullptr, nullptr, inst, nullptr);
     if (!app.quick || !app.details)
@@ -475,7 +475,7 @@ bool ensurePanels(bool detailed) {
         return false;
     SendMessageW(app.edit, EM_SETLIMITTEXT, 512, 0);
     SendMessageW(app.edit, EM_SETCUEBANNER, TRUE,
-                 LPARAM(tr(L"搜索应用、路径或来源", L"Search apps, paths or sources")));
+                 LPARAM(tr(L"应用、拼音首字母或路径", L"Apps, initials or paths")));
     if (!app.model.demo)
         DragAcceptFiles(app.details, TRUE);
     return true;
@@ -536,7 +536,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         bool oldVersion = false;
         for (int k = 0; k < 20; k++) {
             if (HWND prev = FindWindowW(hostName, appName)) {
-                if (!GetPropW(prev, L"StartupTray.Beta8")) {
+                if (!GetPropW(prev, L"StartupTray.Beta10")) {
                     oldVersion = true;
                     break;
                 }
@@ -594,6 +594,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         SetPropW(app.host, L"StartupTray.Guided4", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Fast5", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Beta8", reinterpret_cast<HANDLE>(1));
+        SetPropW(app.host, L"StartupTray.Beta10", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Visual3", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Activity", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Toolbox", reinterpret_cast<HANDLE>(1));

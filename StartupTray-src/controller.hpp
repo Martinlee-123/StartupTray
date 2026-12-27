@@ -45,6 +45,8 @@ struct Client : Screen {
         IdentityCache id;
         id.populate(db);
         audit.sample(db, false, signedIn);
+        if (workspace() && tab == HealthTab && usageOrder && !dragging())
+            updateRows();
         signedIn = 0;
         invalidate();
     }
@@ -89,6 +91,7 @@ struct Client : Screen {
     void transferConfig(Action action);
     UpdateCheck updateCheck;
     void checkVersion();
+    void openRelease();
     void checkFinished();
     bool loadAlerts(Str file = {}) {
         alertPreference = {};
@@ -105,11 +108,12 @@ struct Client : Screen {
         useEnglish = preferences.value.english();
         useTraditional = preferences.value.traditional();
         SetWindowTextW(quick, tr(L"开机自启动", L"StartupTray"));
-        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 8   ·   演示模式（仅示例）",
-                                               L"StartupTray Beta 8   ·   Demo (sample data)")
-                                          : tr(L"StartupTray Beta 8   ·   详细管理",
-                                               L"StartupTray Beta 8   ·   Startup apps"));
-        SendMessageW(edit, EM_SETCUEBANNER, TRUE, LPARAM(tr(L"搜索应用或路径", L"Search apps or paths")));
+        SetWindowTextW(details, preview() ? tr(L"StartupTray Beta 10   ·   演示模式（仅示例）",
+                                               L"StartupTray Beta 10   ·   Demo (sample data)")
+                                          : tr(L"StartupTray Beta 10   ·   详细管理",
+                                               L"StartupTray Beta 10   ·   Startup apps"));
+        SendMessageW(edit, EM_SETCUEBANNER, TRUE,
+                     LPARAM(tr(L"应用、拼音首字母或路径", L"Apps, initials or paths")));
         resetEditFont();
         wcscpy_s(tray.szTip, tr(L"StartupTray · 开机自启动", L"StartupTray · Startup apps"));
         if (registered && !model.demo) {
@@ -255,8 +259,8 @@ struct Client : Screen {
     // Show names and live approval states before reading executable resources on first open.
     // Finishing the pass never reorders the scanned entries or changes a pressed target.
     static constexpr UINT pinDetailsMessage = WM_APP + 13;
-    // One worker for the very first quick panel. Only copied pins cross the thread boundary.
-    // The UI owns the live inventory; the worker never touches controls or startup settings.
+    // Cold and uncached quick panel details run off the UI thread. Only copied pins cross the thread
+    // boundary. The UI owns the live inventory; the worker never touches controls or startup settings.
     static constexpr UINT_PTR pinPoll = 714;
     struct PinRead {
         struct Job {
@@ -268,6 +272,17 @@ struct Client : Screen {
         using State = std::shared_ptr<Job>;
         State state;
         HANDLE thread = nullptr;
+        // A shell extension can take longer than our deadline. Never terminate it, and
+        // cap abandoned workers so repeated refreshes cannot create unbounded threads.
+        std::array<HANDLE, 2> retired{};
+        bool slotAvailable() {
+            for (auto& h : retired)
+                if (h && WaitForSingleObject(h, 0) == WAIT_OBJECT_0) {
+                    CloseHandle(h);
+                    h = nullptr;
+                }
+            return !retired[0] || !retired[1];
+        }
         ULONGLONG started = 0;
         PinRead() = default;
         PinRead(const PinRead&) = delete;
@@ -288,7 +303,7 @@ struct Client : Screen {
         }
         void start(HWND host, const Model& model) {
             discard();
-            if (!host || model.pins.ids.empty() || model.pins.ids.size() > 32)
+            if (!host || model.pins.ids.empty() || !slotAvailable())
                 return;
             state = std::make_shared<Job>();
             state->owner = host;
@@ -297,6 +312,7 @@ struct Client : Screen {
                     state->pins.entries.push_back(e);
             if (state->pins.entries.empty())
                 return;
+            state->metadata = model.identityCache;
             auto transfer = new State(state);
             started = GetTickCount64();
             thread = CreateThread(nullptr, 0, run, transfer, 0, nullptr);
@@ -304,41 +320,53 @@ struct Client : Screen {
                 delete transfer;
         }
         void discard() {
-            if (thread)
+            if (thread && WaitForSingleObject(thread, 0) == WAIT_TIMEOUT && slotAvailable())
+                retired[retired[0] ? 1 : 0] = thread;
+            else if (thread)
                 CloseHandle(thread);
             thread = nullptr;
             state.reset();
         }
         // The worker retains its own snapshot when a refresh supersedes it or the user exits.
-        bool finish(Model* model) {
-            if (thread && WaitForSingleObject(thread, 0) == WAIT_TIMEOUT)
+        bool finish(Model* model, bool* loaded = nullptr) {
+            const DWORD result = thread ? WaitForSingleObject(thread, 0) : WAIT_FAILED;
+            if (result == WAIT_TIMEOUT)
                 return false;
-            if (model && state && state->ok) {
+            const bool ok = result == WAIT_OBJECT_0 && state && state->ok;
+            if (loaded)
+                *loaded = ok;
+            if (model && ok) {
                 for (auto& item : model->db.entries) {
                     if (auto src = state->pins.find(item.id()); src && src->sameSource(item))
                         item.identity = src->identity;
                 }
                 model->identityCache = std::move(state->metadata);
-            } else if (model && !thread)
-                model->loadPinDetails();
+            }
             discard();
             return true;
         }
-        ~PinRead() { discard(); }
+        ~PinRead() {
+            discard();
+            for (auto h : retired)
+                if (h)
+                    CloseHandle(h);
+        }
     } pinRead;
     bool initialQuick = true;
     bool finishPinDetails() {
         if (!cache.defer)
             return true;
-        if (!pinRead.finish(!full && !model.demo ? &model : nullptr)) {
-            if (GetTickCount64() - pinRead.started < 6000) {
-                SetTimer(host, pinPoll, 30, nullptr);
+        bool loaded = false;
+        if (!pinRead.finish(!full && !model.demo ? &model : nullptr, &loaded)) {
+            if (GetTickCount64() - pinRead.started < 6000 && host && SetTimer(host, pinPoll, 30, nullptr))
                 return false;
-            }
             pinRead.discard();
             notify(tr(L"应用信息读取超时，按 F5 重试", L"App details timed out. Press F5 to retry."), true);
-        }
-        KillTimer(host, pinPoll);
+        } else if (!loaded)
+            notify(tr(L"应用信息暂不可用，按 F5 重试", L"App details unavailable. Press F5 to retry."), true);
+        if (host)
+            KillTimer(host, pinPoll);
+        cache.unavailable = !loaded;
         cache.defer = false;
         invalidate();
         return true;
@@ -351,10 +379,25 @@ struct Client : Screen {
         if (host)
             KillTimer(host, pinPoll);
         ++cache.scan;
-        cache.defer = light && !full && !model.demo;
-        model.reload(!full, cache.defer);
-        if (cache.defer)
-            pinRead.start(host, model);
+        const bool quickScan = !full && !model.demo;
+        model.reload(!full, quickScan);
+        cache.defer = cache.unavailable = false;
+        if (quickScan) {
+            const std::set<Str> wanted(model.pins.ids.begin(), model.pins.ids.end());
+            const bool hasPins = std::any_of(model.db.entries.begin(), model.db.entries.end(),
+                                             [&](const Entry& e) { return wanted.count(e.id()) != 0; });
+            if (hasPins && (light || !model.identityCache.populate(model.db, &wanted, true, true))) {
+                cache.defer = true;
+                pinRead.start(host, model);
+                if (pinRead.thread) {
+                    if (!SetTimer(host, pinPoll, 300, nullptr)) {
+                        pinRead.discard();
+                        finishPinDetails();
+                    }
+                } else
+                    finishPinDetails();
+            }
+        }
         observe(model.db);
         updateRows();
     }
@@ -571,10 +614,6 @@ struct Client : Screen {
         invalidate();
         UpdateWindow(wnd);
         showing = false;
-        if (pinRead.thread)
-            SetTimer(host, pinPoll, 300, nullptr);
-        if (cache.defer && !pinRead.thread && !PostMessageW(host, pinDetailsMessage, 0, 0))
-            finishPinDetails();
     }
     void goSettings() {
         ShellExecuteW(current(), L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
@@ -864,7 +903,10 @@ struct Client : Screen {
                             tr(L"管理分类", L"Manage categories"));
             }
         }
+        if (!trayMenu)
+            item(16, tr(L"精简启动项 · 预览…", L"Preview a lean startup…"));
         item(18, tr(L"新手引导\tF1", L"Guided tour\tF1"));
+        item(19, tr(L"通知中心", L"Notifications"));
         item(13, tr(L"自启动时间线\tCtrl+L", L"Timeline\tCtrl+L"));
         if (trayMenu)
             for (int k = 0; k < 3; k++) {
@@ -909,6 +951,8 @@ struct Client : Screen {
             show(sel == 2);
         else if (sel == 17)
             act({ChooseView, simple ? 0 : 1});
+        else if (sel == 19)
+            act({Desk, AlertsTab});
         else if (sel == 13)
             act({Desk, LogTab});
         else if (sel >= 14 && sel <= 16) {
@@ -951,12 +995,16 @@ struct Client : Screen {
                 tr(L"演示模式使用示例数据。修改仅在本窗口生效，退出演示即清空。不会扫描或修改实际启动项。",
                    L"This demo uses samples. Changes are held in memory until the window closes. Real "
                    L"startup items are never scanned or modified."),
-                L"StartupTray   0.9.10 Beta 8", MB_ICONINFORMATION | MB_OK);
+                L"StartupTray   0.9.11 Beta 10", MB_ICONINFORMATION | MB_OK);
             return;
         }
-        Str msg = tr(L"StartupTray   0.9.10 Beta 8\n\n本次检测到 ",
-                     L"StartupTray   0.9.10 Beta 8\n\nStartup items found  ") +
+        Str msg = tr(L"StartupTray   0.9.11 Beta 10\n\n本次检测到 ",
+                     L"StartupTray   0.9.11 Beta 10\n\nStartup items found  ") +
                   to_wstring(model.db.entries.size()) + tr(L" 项。\n", L".\n");
+        msg += scanSummary() + L"\n";
+        if (model.db.incomplete)
+            msg += tr(L"未读部分不计入总数，请勿据此判断应用已删除或已禁用。按 F5 重试。\n",
+                      L"Totals exclude unread data. Missing apps may still be enabled. Press F5 to retry.\n");
         msg += tr(L"离线词库含 ", L"Offline catalog  ") + to_wstring(dictionary().programs.size()) +
                tr(L" 条软件及产品系列记录。\n右键分类可改名，右键应用可调整分类。分类不代表安全验证。\n",
                   L" app families.\nRight-click a category to rename it or an app to move it. Categories do "
@@ -1047,6 +1095,10 @@ struct Client : Screen {
         if (cache.defer && (t.act == Info || t.act == PinIt || t.act == Modify || t.act == Undo) &&
             !finishPinDetails()) {
             notify(tr(L"正在读取应用信息，请稍后再点", L"Loading app details. Try again shortly."));
+            return;
+        }
+        if (cache.unavailable && (t.act == Info || t.act == PinIt || t.act == Modify || t.act == Undo)) {
+            notify(tr(L"请先按 F5 重新读取应用信息", L"Press F5 to reload app details first."), true);
             return;
         }
         if (t.act == Hide) {
@@ -1246,7 +1298,8 @@ struct Client : Screen {
             read();
             if (!full)
                 placeQuick();
-            notify(partial() ? L"" : tr(L"已刷新", L"Refreshed"));
+            if (!cache.unavailable)
+                notify(partial() || cache.defer ? L"" : tr(L"已刷新", L"Refreshed"));
             return;
         }
         busy = true;
@@ -1356,7 +1409,7 @@ struct Client : Screen {
         if (workspace() && (vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT)) {
             if (vk == VK_UP || vk == VK_DOWN)
                 roll(offset + (vk == VK_UP ? -1 : 1));
-            else if (tab != NewTab)
+            else if (tab != NewTab && tab != AlertsTab)
                 act({Desk, std::clamp(tab + (vk == VK_RIGHT ? 1 : -1), 0, int(LogTab))});
             return;
         }

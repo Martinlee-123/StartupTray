@@ -1,5 +1,6 @@
 #pragma once
 #include "safety.hpp"
+#include "search.hpp"
 
 namespace st {
 // Pins contain source-qualified names only. Use a length-prefixed file, not delimited commands.
@@ -313,7 +314,7 @@ struct Model {
                     rows.push_back(it->second);
             }
         } else {
-            query = lower(trim(query));
+            const AppSearch search(query);
             for (int i = 0; i < int(db.entries.size()); ++i) {
                 const auto& e = db.entries[i];
                 if (category >= 0 && group(e) != category)
@@ -324,12 +325,8 @@ struct Model {
                     continue;
                 if (filter == Pinned && !pins.has(e))
                     continue;
-                if (!query.empty() &&
-                    lower(e.display + L" " + e.name + L" " + e.cmd + L" " + label(e.src) + L" " +
-                          cardSource(e.src) + L" " + friendlyName(e) + L" " + labelFor(group(e)) + L" " +
-                          e.identity.product + L" " + e.identity.vendor + L" " + e.identity.description +
-                          L" " + e.identity.target)
-                            .find(query) == Str::npos)
+                if (!search.terms.empty() &&
+                    !search.matches(e, label(e.src) + L" " + cardSource(e.src) + L" " + labelFor(group(e))))
                     continue;
                 rows.push_back(i);
             }

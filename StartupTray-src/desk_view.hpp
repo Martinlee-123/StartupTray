@@ -20,7 +20,7 @@ inline void Screen::refreshDesk() {
         trend.count(model.journal.records, trend.days);
         return;
     }
-    if (tab == GuideTab)
+    if (tab == GuideTab || tab == AlertsTab)
         return;
     if (tab == NewTab) {
         for (int i = 0; i < int(model.db.entries.size()); ++i)
@@ -55,6 +55,17 @@ inline void Screen::refreshDesk() {
         }
         rows.push_back(i);
     }
+    if (tab == HealthTab && usageOrder && ticksOf(audit.sampled)) {
+        // Keep unsampled apps last. Row IDs remain original inventory indices.
+        vector<ULONGLONG> score(rows.size());
+        for (const auto i : rows) {
+            auto point = audit.samples.find(lower(appPath(model.db.entries[i])));
+            if (point != audit.samples.end() && point->second.count)
+                score[i] = 1 + (usageOrder == 1 ? point->second.cpu : point->second.ram);
+        }
+        std::stable_sort(rows.begin(), rows.end(), [&](int i, int j) { return score[i] > score[j]; });
+        return;
+    }
     auto rank = [&](int i) {
         if (i < 0)
             return -1;
@@ -70,7 +81,67 @@ inline void Screen::refreshDesk() {
     };
     std::stable_sort(rows.begin(), rows.end(), [&](int i, int j) { return rank(i) < rank(j); });
 }
+inline void Screen::drawAlerts(Canvas& g, const Palette& p) {
+    const int w = width, h = height;
+    const int left = std::max(20, (w - 790) / 2), span = w - left * 2;
+    if (!rail) {
+        if (control({OpenGroup, home}, {16, 10, 88, 38}))
+            g.round({16, 10, 88, 38}, 8, p.hover);
+        g.arrow(30, 29, p.active, -1);
+        g.text(tr(L"返回", L"Back"), {45, 10, 55, 38}, 14, p.active, true);
+    }
+    g.text(tr(L"通知中心", L"Notifications"), {rail ? left : 116, 7, w - 270, 45}, 22, p.ink, true);
+    Box refresh{w - left - 112, 12, 112, 35};
+    g.round(refresh, 9, control({Refresh}, refresh) ? p.hover : p.soft);
+    g.refresh(refresh.x + 19, 29, p.active);
+    g.text(tr(L"刷新", L"Refresh"), {refresh.x + 37, 12, 70, 35}, 13, p.active, true);
+    const int pitch = std::min(95, (h - 105) / 4);
+    auto card = [&](int index, Glyph glyph, const Str& title, const Str& description, Target jump,
+                    bool attention) {
+        Box b{left, 60 + pitch * index, span, pitch - 7};
+        const int mid = b.y + b.h / 2;
+        g.panel(b, p, control(jump, b), 12);
+        const auto tone = attention ? p.alert : p.active;
+        g.round({left + 16, mid - 18, 36, 36}, 11, blend(p.surface, tone, 11));
+        symbol(g, glyph, left + 34, mid, tone);
+        g.text(title, {left + 67, mid - 24, span - 120, 24}, 15, p.ink, true);
+        g.text(description, {left + 67, mid, span - 120, 24}, 13, attention ? tone : p.muted);
+        g.arrow(left + span - 27, mid, p.active);
+    };
+    card(0, Glyph::Bell, tr(L"新增启动项", L"New startup apps"),
+         !unread.empty() ? to_wstring(unread.size()) + tr(L" 项待处理，点击逐一核对", L" awaiting review")
+         : reminders     ? tr(L"暂无待处理项，查看最近的变动", L"Nothing pending. View recent changes.")
+                         : tr(L"提醒已关闭，前往设置", L"Alerts are off. Open Settings."),
+         !unread.empty() ? Target{ReviewNew}
+         : reminders     ? Target{Desk, LogTab}
+                         : Target{SettingsPage},
+         !unread.empty());
+    int rebounds = 0;
+    for (const auto& change : timeline.archive.data.log)
+        rebounds += change.rebound();
+    card(1, Glyph::Timeline, tr(L"重新开启记录", L"Re-enabled apps"),
+         to_wstring(rebounds) + tr(L" 条历史记录，点击查看时间线", L" events in your saved timeline"),
+         {SelectLog, 2}, false);
+    card(2, Glyph::Pulse, tr(L"读取与备份", L"Scan and backup"),
+         preview() ? tr(L"演示使用示例数据，未扫描本机", L"Sample data only. No live scan.")
+                   : scanSummary() + (partial() ? tr(L" · 有提示，请核对", L" · Review diagnostics")
+                                                : tr(L" · 暂无异常提示", L" · No warnings")),
+         {Problem}, partial());
+    card(3, Glyph::Options, tr(L"版本与更新", L"Version and updates"),
+         updateStatus != UpdateStatus::Idle ? updateSummary()
+         : preview() ? tr(L"演示模式不联网", L"Offline demo")
+                     : tr(L"前往设置，手动检查 GitHub 版本", L"Check GitHub manually in Settings."),
+         {SettingsPage}, updateStatus == UpdateStatus::Newer || updateStatus == UpdateStatus::Unknown);
+    g.text(note.empty()
+               ? tr(L"仅显示本机记录，点击卡片查看详情。", L"Local history only. Select a card for details.")
+               : note,
+           {left, h - 43, span, 37}, 12, fail ? p.alert : p.muted);
+}
 inline void Screen::drawDesk(Canvas& g, const Palette& p) {
+    if (tab == AlertsTab) {
+        drawAlerts(g, p);
+        return;
+    }
     int w = width, h = height;
     auto hot = [&](Target t, Box b) {
         regions.push_back({t, b});
@@ -90,19 +161,18 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
         g.text(tab == NewTab ? tr(L"新增启动项", L"New startup apps") : tabs[tab], {22, 6, w - 393, 48}, 23,
                p.ink, true);
         if (tab != NewTab) {
-            const wchar_t* hints[] = {
-                tr(L"为办公、游戏和精简场景分别保存一组启动设置。",
-                   L"Save a separate set of startup choices for work, gaming or a minimal session."),
-                tr(L"查看目标文件、重复路径和运行中的资源占用。",
-                   L"Check app files, shared paths and resource usage."),
-                tr(L"将不急着用的应用推迟到登录一段时间后再打开。",
-                   L"Let less urgent apps start a little later after sign-in."),
-                tr(L"按天查看开启、关闭和恢复操作的次数。",
-                   L"See daily counts for enabled, disabled and restored items."),
-                tr(L"从常用应用开始，熟悉分组、场景和恢复操作。",
-                   L"Explore pins, groups, profiles and recovery."),
-                tr(L"追踪启动项的新增、移除和开关变化。",
-                   L"Track added or removed apps and changes to startup status.")};
+            const wchar_t* hints[] = {tr(L"办公、游戏、精简和自定义场景分别保存选择。",
+                                         L"Save separate choices for Work, Gaming, Minimal and Custom."),
+                                      tr(L"查看目标文件、重复路径和运行中的资源占用。",
+                                         L"Check app files, shared paths and resource usage."),
+                                      tr(L"将不急着用的应用推迟到登录一段时间后再打开。",
+                                         L"Let less urgent apps start a little later after sign-in."),
+                                      tr(L"按天查看开启、关闭和恢复操作的次数。",
+                                         L"See daily counts for enabled, disabled and restored items."),
+                                      tr(L"从常用应用开始，熟悉分组、场景和恢复操作。",
+                                         L"Explore pins, groups, profiles and recovery."),
+                                      tr(L"追踪启动项的新增、移除和开关变化。",
+                                         L"Track added or removed apps and changes to startup status.")};
             constexpr Glyph symbols[] = {Glyph::Layers, Glyph::Pulse, Glyph::Delay,
                                          Glyph::Trend,  Glyph::Guide, Glyph::Timeline};
             g.wash({20, 58, w - 40, 42}, p.soft, blend(p.bg, p.soft, 35), 11);
@@ -156,16 +226,20 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
                          tr(L"按发现时间记录，外部变动无法确定操作者。",
                             L"Detection time only. External actor unknown.");
     } else if (tab == ProfilesTab) {
-        for (int j = 0; j < 3; ++j)
-            button({ProfileMode, j}, {20 + j * 91, 111, 84, 35}, profileName(j), profiles.mode == j);
+        const int pitch = std::min(101, (w - 328) / 4);
+        for (int j = 0; j < 4; ++j)
+            button({ProfileMode, j}, {20 + j * pitch, 111, pitch - 5, 35}, profileName(j),
+                   profiles.mode == j);
         int num = profiles.changes;
         button({UndoProfile}, {w - 301, 111, 125, 35}, tr(L"恢复上次场景", L"Restore last"), false,
                !profiles.snapshot.failed && !profiles.snapshot.records.empty());
         button({ApplyProfile}, {w - 165, 111, 145, 35}, tr(L"应用更改  ", L"Apply  ") + to_wstring(num), true,
                num > 0 && num <= 100 && !profiles.failed && !profiles.snapshot.failed &&
                    !model.journal.failed);
-        g.text(tr(L"个人应用  ·  先预览，再应用。保留表示不修改。",
-                  L"Personal apps only. Keep leaves the current setting unchanged."),
+        g.text(profiles.mode == 3 ? tr(L"自定义默认全部保留。逐项选择开关，确认后才生效。",
+                                       L"Custom starts with Keep. Choose switches, then confirm to apply.")
+                                  : tr(L"个人应用  ·  先预览，再应用。保留表示不修改。",
+                                       L"Personal apps only. Keep leaves the current setting unchanged."),
                {22, 146, w - 40, 22}, 12, p.muted);
         help = tr(L"选择会自动保存。系统、安全、未知和全局项不参与场景。",
                   L"Choices are saved. System, security, unknown and machine items are excluded.");
@@ -175,16 +249,23 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
         if (profiles.failed || profiles.snapshot.failed || model.journal.failed)
             help = tr(L"配置或备份不可用，已暂停应用。", L"Settings or backup unavailable. Changes paused.");
     } else if (tab == HealthTab) {
-        g.text(tr(L"缺失  ", L"Missing  ") + to_wstring(missing) +
-                   tr(L"     待核实  ", L"     Unverified  ") + to_wstring(uncertain) +
-                   tr(L"     同路径  ", L"     Shared paths  ") + to_wstring(audit.duplicateCount),
-               {23, 103, w - 201, 44}, 14, missing ? p.alert : p.ink, true);
+        if (ticksOf(audit.sampled)) {
+            const wchar_t* options[] = {tr(L"优先核对", L"Health"), tr(L"累计 CPU ↓", L"CPU time ↓"),
+                                        tr(L"内存 ↓", L"RAM ↓")};
+            int pitch = std::min(124, (w - 196) / 3);
+            for (int i = 0; i < 3; ++i)
+                button({SortUsage, i}, {20 + pitch * i, 108, pitch - 6, 34}, options[i], usageOrder == i);
+        } else
+            g.text(tr(L"缺失  ", L"Missing  ") + to_wstring(missing) +
+                       tr(L"     待核实  ", L"     Unverified  ") + to_wstring(uncertain) +
+                       tr(L"     同路径  ", L"     Shared paths  ") + to_wstring(audit.duplicateCount),
+                   {23, 103, w - 201, 44}, 14, missing ? p.alert : p.ink, true);
         button({ReadImpact}, {w - 166, 108, 146, 34}, tr(L"采样进程占用", L"Sample usage"));
         help = ticksOf(audit.sampled) ? Str(audit.loginSample ? tr(L"登录样本  ", L"Sign-in sample  ")
                                                               : tr(L"手动样本  ", L"Sample  ")) +
                                             localStamp(audit.sampled) +
-                                            tr(L"  ·  累计 CPU 与工作集。再次采样可看区间占比。",
-                                               L"  ·  CPU time and RAM. Sample again for CPU %.")
+                                            tr(L"  ·  进程累计 CPU 和工作集，无法据此判断开机耗时。",
+                                               L"  ·  Process CPU and RAM. Startup duration is not measured.")
                                       : tr(L"点应用查看建议、签名和路径。相同目标的启动参数可能不同。",
                                            L"Select an app for suggestions and signatures. Shared targets "
                                            L"may use different options.");
@@ -217,8 +298,8 @@ inline void Screen::drawDesk(Canvas& g, const Palette& p) {
                L"Pin a card, then click the paper plane in the tray for quick switches."),
             tr(L"右键改分类，拖动排序。点卡片查看程序用途。",
                L"Right-click to regroup, drag to sort, or click to see the purpose."),
-            tr(L"选择办公、游戏或精简。预览后确认，下次登录生效。",
-               L"Preview Work, Gaming or Minimal, then confirm for your next sign-in."),
+            tr(L"选择场景或自定义开关。预览后确认，下次登录生效。",
+               L"Preview a preset or custom profile, then confirm for your next sign-in."),
             tr(L"Ctrl + H 查看历史。Ctrl + 逗号 设置全局快捷键。",
                L"Ctrl + H opens history. Ctrl + comma opens hotkey settings.")};
         int pitch = std::min(101, (h - 163) / 4);

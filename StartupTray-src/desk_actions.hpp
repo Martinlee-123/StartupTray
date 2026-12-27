@@ -202,10 +202,15 @@ inline void Client::delayMenu(int i) {
     notify(rc ? explain(rc) : tr(L"延迟计划已更新", L"Delay updated"), rc != 0);
 }
 inline void Client::deskAction(Target t) {
+    if (t.act == PreviewMinimal) {
+        act({Desk, ProfilesTab});
+        act({ProfileMode, 2});
+        return;
+    }
     if (t.act == Desk) {
         if (!full || !IsWindowVisible(current()))
             show(true, false);
-        tab = t.i >= 0 && t.i <= LogTab ? t.i : ProfilesTab;
+        tab = (t.i >= 0 && t.i <= LogTab) || t.i == AlertsTab ? t.i : ProfilesTab;
         act({OpenGroup, desk});
         return;
     }
@@ -227,11 +232,27 @@ inline void Client::deskAction(Target t) {
     }
     if (!workspace())
         return;
+    if (t.act == SortUsage && tab == HealthTab && ticksOf(audit.sampled) && t.i >= 0 && t.i <= 2) {
+        usageOrder = t.i;
+        offset = 0;
+        updateRows();
+        notify(L"");
+        return;
+    }
     if (t.act == ReadImpact && tab == HealthTab) {
         busy = true;
         bool ok = audit.sample(model.db, model.demo);
         busy = false;
+        if (!ok)
+            usageOrder = 0;
+        offset = 0;
+        updateRows();
         notify(ok ? L"" : tr(L"进程采样失败", L"Process sample unavailable"), !ok);
+        return;
+    }
+    if (tab == AlertsTab && t.act == SelectLog && t.i == 2) {
+        logFilter = 2;
+        act({Desk, LogTab});
         return;
     }
     if (tab == LogTab && t.act == SelectLog) {
@@ -343,7 +364,7 @@ inline void Client::deskAction(Target t) {
         endTour(true);
         return;
     }
-    if (t.act == ProfileMode && t.i >= 0 && t.i < 3) {
+    if (t.act == ProfileMode && tab == ProfilesTab && t.i >= 0 && t.i < 4) {
         profiles.mode = t.i;
         offset = 0;
         updateRows();

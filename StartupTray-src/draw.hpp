@@ -262,7 +262,8 @@ struct AppIcon {
     }
 };
 struct IconCache {
-    bool defer = false;
+    bool defer = false, unavailable = false;
+    bool placeholderOnly() const { return defer || unavailable; }
     std::map<Str, AppIcon> images;
     ULONGLONG scan = 1, clock = 0, revision = 0;
     void trim(size_t limit) {
@@ -274,7 +275,7 @@ struct IconCache {
         }
     }
     const AppIcon& get(const Entry& entry, bool demo) {
-        if (defer) {
+        if (placeholderOnly()) {
             static const AppIcon placeholder{};
             return placeholder;
         }
@@ -292,7 +293,7 @@ struct IconCache {
         Str target = demo ? entry.cmd
                      : !entry.identity.target.empty()
                          ? entry.identity.target
-                         : (folder(entry.src) ? shortcutTarget(entry.cmd) : executable(entry.cmd));
+                         : (folder(entry.src) ? entry.cmd : executable(entry.cmd));
         Str stamp;
         if (!demo && extension(target) == L".exe" && local(target)) {
             WIN32_FILE_ATTRIBUTE_DATA data{};

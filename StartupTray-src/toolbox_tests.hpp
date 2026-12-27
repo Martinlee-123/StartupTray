@@ -32,9 +32,25 @@ static void featureTests() {
     click(DismissGuide);
     CHECK(!app.firstUse && app.overview());
     frame(nullptr, 900, 720, 96, false);
+    auto beforePreview = app.model.journal.records.size();
+    click(PreviewMinimal);
+    CHECK(app.workspace() && app.tab == Screen::ProfilesTab && app.profiles.mode == 2);
+    CHECK(app.profiles.changes && app.model.journal.records.size() == beforePreview);
+    app.act({OpenGroup, Screen::home});
+    frame(nullptr, 900, 720, 96, false);
     click(Desk);
     CHECK(app.workspace() && app.tab == Screen::ProfilesTab);
     frame(nullptr, 900, 720, 96, false);
+    click(ProfileMode, 3);
+    CHECK(app.profiles.mode == 3 && !app.profiles.changes);
+    CHECK(app.profiles.pick(1, 1, true) && app.profiles.changes == 1);
+    app.act({ProfileMode, 0});
+    CHECK(app.profiles.plan[1].choice != 1);
+    app.act({ProfileMode, 3});
+    CHECK(app.profiles.plan[1].choice == 1 && app.profiles.changes == 1);
+    frame(nullptr, 655, 390, 144, true);
+    frame(L"Custom.png", 960, 706, 96, false);
+    CHECK(app.profiles.pick(1, -1, true) && !app.profiles.changes);
     click(ProfileMode, 1);
     auto& p = app.profiles;
     auto& m = app.model;
@@ -310,20 +326,23 @@ static void liveBenchmark() {
         app.show(false);
         frame(nullptr, 380, app.quickHeight(), 96, false);
         times.push_back(ticksMs() - begin);
-        if (!i) {
-            CHECK(app.cache.defer);
+        if (!i)
+            CHECK(app.rows.empty() || app.cache.defer);
+        if (app.cache.defer) {
+            // Time complete reopens even if a file has changed or cannot be cached.
             auto pins = app.rows;
-            // Include the entire asynchronous read in the full-frame time.
-            if (app.pinRead.thread)
-                CHECK(WaitForSingleObject(app.pinRead.thread, 15000) == WAIT_OBJECT_0);
+            CHECK(app.pinRead.thread && WaitForSingleObject(app.pinRead.thread, 15000) == WAIT_OBJECT_0);
             MSG load{};
             CHECK(PeekMessageW(&load, app.host, Client::pinDetailsMessage, Client::pinDetailsMessage,
                                PM_REMOVE));
             DispatchMessageW(&load);
-            CHECK(!app.cache.defer && app.rows == pins);
+            CHECK(!app.cache.placeholderOnly() && app.rows == pins);
             frame(nullptr, 380, app.quickHeight(), 96, false);
-            printf("BENCH first frame with full metadata and icons %.2f ms.\n", ticksMs() - begin);
+            if (i)
+                times.back() = ticksMs() - begin;
         }
+        if (!i)
+            printf("BENCH first frame with full metadata and icons %.2f ms.\n", ticksMs() - begin);
     }
     double first = times.front();
     times.erase(times.begin());

@@ -67,11 +67,11 @@ def check(proc):
         rect=w.RECT()
         ui.GetClientRect(hwnd,c.byref(rect))
         dpi=ui.GetDpiForWindow(hwnd)
-        assert 'Beta 8' in title.value
+        assert 'Beta 10' in title.value
         width=round(rect.right*96/dpi)
         height=round(rect.bottom*96/dpi)
         rail=(196 if width>=1060 else 176) if width>=844 and height>=500 else 0
-        pitch=max(31,min(47,(height-(226 if height>=573 else 152))//11))
+        pitch=max(28,min(47,(height-(226 if height>=573 else 152))//12))
         first=108 if height>=573 else 69
         def click_dip(x, y):
             ui.InvalidateRect(H(hwnd),None,False)
@@ -101,12 +101,19 @@ def check(proc):
         for i in (1,2,3,4,5,0):
             if rail:
                 tools=first+3*pitch+(40 if height>=573 else 5)
-                y=[first+2*pitch,tools,tools+pitch,tools+2*pitch,height-2*pitch-66,tools+3*pitch][i]
+                y=[first+2*pitch,tools,tools+pitch,tools+2*pitch,height-2*pitch-66,tools+4*pitch][i]
                 click_dip(78,y+pitch//2)
             else:
                 click_dip(24+round((width-48)*(i+.5)/6),78)
             assert not has_edit(), "Toolbox tab left unexpectedly"
-        click_dip(rail+151,127)
+        profile_pitch=min(101,(width-rail-328)//4)
+        click_dip(rail+20+3*profile_pitch+profile_pitch//2,127)
+        click_dip(rail+20+profile_pitch+profile_pitch//2,127)
+        if rail:
+            click_dip(78,tools+3*pitch+pitch//2)
+            assert not has_edit(), "Notification center did not open"
+            click_dip(rail+160,60+min(95,(height-105)//4)+25)
+            assert not has_edit(), "Re-enabled event filter did not open"
         send(0x100,0x1b)
         assert has_edit(), "Manager did not reopen after Toolbox"
         if rail and height>=550:
@@ -118,7 +125,7 @@ def check(proc):
         assert not has_edit(), "New-app review did not open"
         click_dip(-165,128)
         assert has_edit(), "Keeping the example did not return to the manager"
-        print("PASS release --demo, title, settings, toolbox tabs, gaming, new app and Keep")
+        print("PASS release --demo, title, settings, toolbox tabs, custom, gaming, new app and Keep")
     finally:
         if pid(hwnd)==proc.pid:
             ui.PostMessageW(hwnd,0x10,0,0)

@@ -1,10 +1,18 @@
-# StartupTray 0.9.10 Beta 8
+# StartupTray 0.9.11 Beta 10
 
-The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 8. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
+The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 10. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
 
 Windows 10 and 11 x64. This unsigned preview checks GitHub only on request. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
 
-## Changes in Beta 8
+## Try Beta 10
+
+- Press Ctrl+F to combine search terms. Try wx for 微信 or wct for WeChat. Pinyin initials cover common simplified Chinese characters. Use the original name for rare characters or alternate pronunciations.
+- Select Preview minimal on the overview to review a lean startup. Custom starts with every switch set to Keep. Choices are saved separately for four profiles. Select Apply and confirm to change any startup switches.
+- Notifications groups new apps, re-enabled events, scan warnings and the latest session update result. Open it from the sidebar or overflow menu. Leaving Settings no longer loses an update result.
+- In Health, sample processes and sort by cumulative CPU time or working set. Unmatched apps appear last. Choose Health to restore diagnostic priority. These values cannot establish boot duration.
+- A partial scan reports how many of five startup sources were fully read. Click for details. Quick panel metadata loads in the background on a cache miss. After a six-second timeout, select Retry or press F5.
+
+## Settings and diagnostics
 
 At the bottom of Settings, Export saves a .stcfg file with language, appearance, launch view, density, layout, alerts, pins and groups. This file includes app names and custom labels in plaintext. Keep it private. Import checks the file before asking to replace these settings. Apps match by source and entry name. Importing never installs missing apps.
 

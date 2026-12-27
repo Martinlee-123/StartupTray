@@ -24,20 +24,23 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
     }
     if (hot({CheckRelease}, {w - 362, 11, 149, 38}))
         g.round({w - 362, 11, 149, 38}, 7, p.hover);
-    g.text(tr(L"版本与更新", L"Version and updates"), {w - 362, 11, 149, 38}, 13, p.active, false, DT_CENTER);
+    g.text(updateTitle(), {w - 362, 11, 149, 38}, 13,
+           updateStatus == UpdateStatus::Unknown ? p.alert : p.active, updateStatus == UpdateStatus::Newer,
+           DT_CENTER);
     if (hot({Problem}, {w - 207, 11, 187, 38}))
         g.round({w - 207, 11, 187, 38}, 7, p.hover);
-    g.text(tr(L"关于与读取状态", L"About and scan status"), {w - 206, 11, 173, 38}, 13, p.active, false,
-           DT_RIGHT);
+    g.text(model.db.incomplete ? scanSummary() + L"  ›" : tr(L"关于与读取状态", L"About and scan status"),
+           {w - 206, 11, 173, 38}, 13, model.db.incomplete ? p.alert : p.active, false, DT_RIGHT);
     if (!compact) {
         g.wash({left, 59, span, 67}, p.soft, blend(p.bg, p.soft, 38), 13);
         g.brand(left + 13, 72, 42);
         g.text(L"StartupTray", {left + 62, 66, 175, 32}, 20, p.ink, true);
-        g.text(preview() ? tr(L"示例数据，退出演示后重置", L"Sample data resets on exit")
-                         : tr(L"设置保存在当前 Windows 账户下", L"Saved locally for this Windows account"),
-               {left + 63, 98, span - 180, 24}, 13, p.muted);
-        g.round({right - 113, 82, 111, 30}, 15, p.soft);
-        g.text(L"v0.9.10  Beta 8", {right - 113, 82, 111, 30}, 13, p.active, true, DT_CENTER);
+        g.text(updateStatus != UpdateStatus::Idle ? updateSummary()
+               : preview() ? tr(L"示例数据，退出演示后重置", L"Sample data resets on exit")
+                           : tr(L"设置保存在当前 Windows 账户下", L"Saved locally for this Windows account"),
+               {left + 63, 98, span - 220, 24}, 13, p.muted);
+        g.round({right - 151, 77, 140, 32}, 15, p.soft);
+        g.text(L"v0.9.11  Beta 10", {right - 151, 77, 140, 32}, 13, p.active, true, DT_CENTER);
     }
     const auto& prefs = preferences.value;
     auto panel = [&](int index, const wchar_t* name, const wchar_t* hint) {
@@ -131,6 +134,7 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
             ? tr(L"设置已保存，备用副本未更新。", L"Settings saved. Backup is out of date.")
         : preferences.recovered ? tr(L"设置已从最近一次正常副本恢复，损坏文件已留存。",
                                      L"Recovered settings from a backup. Damaged file retained.")
+        : compact && updateStatus != UpdateStatus::Idle ? updateSummary()
         : preview()
             ? tr(L"演示模式，退出后重置", L"Demo settings reset on exit")
             : tr(L"修改后自动保存。按 Esc 返回。", L"Changes are saved automatically. Press Esc to go back.");

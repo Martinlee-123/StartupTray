@@ -66,10 +66,10 @@ inline void Screen::drawTour(Canvas& g, const Palette& p) {
                     tr(L"有应用后，拖动卡片就能放进分类。", L"Once apps are available, drag cards into it."));
         break;
     case 3:
-        explain(
-            searchBox(), Glyph::Grid, tr(L"快速找到应用", L"Find an app quickly"),
-            tr(L"输入应用名称、分类或路径，查看匹配结果。", L"Search by app name, category or path."),
-            tr(L"按 Ctrl + F 搜索，清空搜索框回到概览。", L"Press Ctrl + F to search. Clear it to return."));
+        explain(searchBox(), Glyph::Grid, tr(L"快速找到应用", L"Find an app quickly"),
+                tr(L"输入应用名称、分类或路径，查看匹配结果。", L"Search by app name, category or path."),
+                tr(L"按 Ctrl + F 搜索。试试 wx，或用空格组合关键词。",
+                   L"Press Ctrl + F to search. Clear it to return."));
         break;
     case 4:
         explain(find(HistoryPage), Glyph::Clock, tr(L"改错了，来这里查看", L"Review a change"),
@@ -86,7 +86,8 @@ inline void Screen::drawTour(Canvas& g, const Palette& p) {
     // Keep the cutout aligned after a resize or a change in the list of available apps.
     if (anchor.w <= 0 || anchor.h <= 0)
         explain(searchBox(), Glyph::Grid, tr(L"搜索应用", L"Search apps"),
-                tr(L"在这里输入应用名称或路径。", L"Enter an app name or path here."),
+                tr(L"可搜名称、路径或首字母，例如 wx 找微信。",
+                   L"Try names, paths or initials like wx for 微信."),
                 tr(L"随时按 F1 可以重新开始引导。", L"Press F1 to restart the tour."));
     const int edge = -rail, pad = 5;
     const int ax = std::max(edge + 4, anchor.x - pad), ay = std::max(4, anchor.y - pad);

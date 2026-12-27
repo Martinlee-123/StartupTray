@@ -56,7 +56,9 @@ struct IdentityCache {
     };
     std::map<Str, Link> links;
     // Only the pinned preview may reuse link targets. Full scans and writes resolve them live.
-    void populate(Inventory& db, const std::set<Str>* wanted = nullptr, bool preview = false) {
+    // A warm Quick frame may validate the cache, but misses require the worker.
+    bool populate(Inventory& db, const std::set<Str>* wanted = nullptr, bool preview = false,
+                  bool cachedOnly = false) {
         if (files.size() > 1024)
             files.clear();
         for (auto& e : db.entries) {
@@ -78,6 +80,8 @@ struct IdentityCache {
                             found->second.content == content)
                             target = found->second.target;
                         else {
+                            if (cachedOnly)
+                                return false;
                             target = shortcutTarget(e.cmd);
                             if (cacheable && !target.empty() && target != e.cmd) {
                                 if (links.size() >= 32)
@@ -100,12 +104,15 @@ struct IdentityCache {
             auto& item = files[target];
             auto stamp = fileStamp(data);
             if (item.stamp != stamp) {
+                if (cachedOnly)
+                    return false;
                 item.info = readMetadata(target);
                 item.info.target = target;
                 item.stamp = stamp;
             }
             i = item.info;
         }
+        return true;
     }
 };
 } // namespace st

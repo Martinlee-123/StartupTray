@@ -3,7 +3,7 @@ import base64, hashlib, subprocess, sys, tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from make_msi import author,verify
-prefix='StartupTray-v0.9.10-Beta8-'
+prefix='StartupTray-v0.9.11-Beta10-'
 here=Path(__file__).resolve().parent
 def sha(b): return hashlib.sha256(b).hexdigest()
 def pack(path,items):

@@ -137,7 +137,11 @@ inline void Client::transferConfig(Action action) {
 }
 inline void Client::checkVersion() {
     if (model.demo) {
-        notify(tr(L"演示模式不会联网，当前为 Beta 8", L"Offline demo. Version 0.9.10 Beta 8."));
+        notify(tr(L"演示模式不会联网，当前为 Beta 10", L"Offline demo. Version 0.9.11 Beta 10."));
+        return;
+    }
+    if (updateStatus == UpdateStatus::Newer) {
+        openRelease();
         return;
     }
     if (updateCheck.handle) {
@@ -145,22 +149,23 @@ inline void Client::checkVersion() {
         return;
     }
     busy = true;
-    bool go =
-        confirmAction(tr(L"版本与更新", L"Version and updates"),
-                      tr(L"StartupTray 0.9.10 Beta "
-                         L"8（未签名）\n\n新增配置迁移与恢复默认、右键文件操作及读取提示。\n\n现在访问 "
-                         L"GitHub 检查正式版与测试版？只获取公开版本信息，不上传应用清单，不自动下载安装。",
-                         L"StartupTray 0.9.10 Beta 8 (unsigned)\n\nSettings transfer and reset, file actions "
-                         L"and scan status.\n\nCheck GitHub for stable and beta versions now? No app list is "
-                         L"sent. Nothing will be installed."));
+    bool go = confirmAction(
+        tr(L"版本与更新", L"Version and updates"),
+        tr(L"StartupTray 0.9.11 Beta 10（未签名）\n\n现在访问 GitHub 检查正式版与测试版？"
+           L"只获取公开版本信息，不上传应用清单，不自动下载安装。",
+           L"StartupTray 0.9.11 Beta 10 (unsigned)\n\nCheck GitHub for stable and beta versions?"
+           L" No app list is sent. Nothing will be installed."));
     busy = false;
     if (!go)
         return;
     if (!updateCheck.start() || !SetTimer(host, UpdateCheck::timer, 120, nullptr)) {
         updateCheck.close();
+        updateStatus = UpdateStatus::Unknown;
         notify(tr(L"无法启动更新检查", L"Unable to check for updates."), true);
-    } else
-        notify(tr(L"正在检查 GitHub 版本…", L"Checking GitHub…"));
+    } else {
+        updateStatus = UpdateStatus::Checking;
+        notify(updateSummary());
+    }
 }
 inline void Client::checkFinished() {
     if (busy || !updateCheck.handle)
@@ -168,27 +173,34 @@ inline void Client::checkFinished() {
     bool ready = WaitForSingleObject(updateCheck.handle, 0) == WAIT_OBJECT_0;
     if (!ready && GetTickCount64() - updateCheck.started < 22000)
         return;
-    KillTimer(host, UpdateCheck::timer);
-    const auto result = ready ? *updateCheck.state : UpdateCheck::Result{};
+    if (host)
+        KillTimer(host, UpdateCheck::timer);
+    const auto result = ready && updateCheck.state ? *updateCheck.state : UpdateCheck::Result{};
     updateCheck.close();
-    if (!showingSettings() || !IsWindowVisible(details))
-        return;
-    bool newer = result.latest.valid() && result.latest.parts > Version::parse("v0.9.10-beta.8").parts;
-    Str msg = newer             ? tr(L"发现新版 ", L"A new version is available: ") + result.latest.label()
-              : result.complete ? tr(L"当前已是最新版。", L"You are up to date.")
-                                : tr(L"无法完成版本检查，暂时不能确认是否有新版。",
-                                     L"Unable to verify the latest version.");
-    if (newer && !result.complete)
-        msg += tr(L"\n部分来源不可用。", L"\nOne source was unavailable.");
-    if (!newer && result.complete) {
-        notify(msg);
+    const bool newer = result.latest.valid() && result.latest.parts > Version::parse("v0.9.11-beta.10").parts;
+    availableVersion = newer ? result.latest.label() : L"";
+    limitedCheck = !result.complete;
+    stableLink = result.stablePage;
+    updateStatus = newer             ? UpdateStatus::Newer
+                   : result.complete ? UpdateStatus::Current
+                                     : UpdateStatus::Unknown;
+    // Keep the result for this session. Never steal focus if the user has moved on.
+    if (!showingSettings() || !IsWindowVisible(details) || GetForegroundWindow() != details) {
+        if (details)
+            InvalidateRect(details, nullptr, FALSE);
         return;
     }
+    notify(updateSummary());
+    if (newer)
+        openRelease();
+}
+inline void Client::openRelease() {
     busy = true;
     if (confirmAction(tr(L"版本与更新", L"Version and updates"),
-                      msg + tr(L"\n\n在浏览器打开项目页？", L"\n\nOpen the project in your browser?"))) {
-        auto link = result.stablePage ? L"https://github.com/Martinlee-123/StartupTray/releases/latest"
-                                      : L"https://github.com/Martinlee-123/StartupTray";
+                      updateSummary() +
+                          tr(L"\n\n在浏览器打开项目页？", L"\n\nOpen the project in your browser?"))) {
+        auto link = stableLink ? L"https://github.com/Martinlee-123/StartupTray/releases/latest"
+                               : L"https://github.com/Martinlee-123/StartupTray";
         if (INT_PTR(ShellExecuteW(details, L"open", link, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
             notify(tr(L"打开网页失败", L"Unable to open the page."), true);
     }

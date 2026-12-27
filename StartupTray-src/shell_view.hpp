@@ -7,8 +7,8 @@ inline void Screen::drawRail(Canvas& g, const Palette& p) {
     g.fill({-1, 0, 1, h + 2}, p.edge);
     g.brand(x + 15, 20, 34);
     g.text(L"StartupTray", {x + 56, 14, rail - 59, 27}, rail < 190 ? 15 : 17, p.ink, true);
-    g.text(L"v0.9.10   Beta 8", {x + 57, 38, rail - 62, 19}, 12, p.muted);
-    const int pitch = std::clamp((h - (h >= 573 ? 226 : 152)) / 11, 31, 47);
+    g.text(L"v0.9.11   Beta 10", {x + 57, 38, rail - 62, 19}, 12, p.muted);
+    const int pitch = std::clamp((h - (h >= 573 ? 226 : 152)) / 12, 28, 47);
     const bool spacious = h >= 573;
     int y = spacious ? 82 : 69;
     auto sectionLabel = [&](const wchar_t* label) {
@@ -43,6 +43,9 @@ inline void Screen::drawRail(Canvas& g, const Palette& p) {
     deskLink(HealthTab, Glyph::Pulse, tr(L"启动体检", L"Health"));
     deskLink(DelayTab, Glyph::Delay, tr(L"延迟启动", L"Delay"));
     deskLink(TrendTab, Glyph::Trend, tr(L"变更趋势", L"Trends"));
+    deskLink(AlertsTab, Glyph::Bell, tr(L"通知中心", L"Notifications"));
+    if (!unread.empty() || partial() || updateStatus == UpdateStatus::Newer)
+        g.round({x + rail - 27, y - pitch / 2 - 6, 8, 8}, 4, p.alert);
     deskLink(LogTab, Glyph::Timeline, tr(L"时间线", L"Timeline"));
     link({HistoryPage}, Glyph::Clock, tr(L"操作历史", L"History"), showingHistory());
     y = h - 3 * pitch - 66;
@@ -97,8 +100,8 @@ inline void Screen::drawHeader(Canvas& g, const Palette& p) {
     auto search = searchBox();
     g.panel(search, p, false, 10);
     if (query.empty() && (!edit || GetFocus() != edit))
-        g.text(tr(L"搜索应用或路径", L"Search apps or paths"), {search.x + 36, search.y, search.w - 42, 38},
-               14, p.muted);
+        g.text(tr(L"应用、拼音首字母或路径", L"Apps, initials or paths"),
+               {search.x + 36, search.y, search.w - 42, 38}, 14, p.muted);
     if (edit && GetFocus() == edit)
         g.round({search.x + 5, search.y + 37, search.w - 10, 2}, 1, p.active);
     g.search(search.x + 18, search.y + 19, p.muted);
@@ -163,7 +166,10 @@ inline void Screen::drawHeader(Canvas& g, const Palette& p) {
         if (partial()) {
             bool shortHint = right < 222;
             int size = shortHint ? 30 : 65;
-            link({Problem}, {right - size, cy - 16, size, 32}, shortHint ? L"!" : tr(L"! 提示", L"! Check"),
+            link({Problem}, {right - size, cy - 16, size, 32},
+                 shortHint             ? L"!"
+                 : model.db.incomplete ? L"! " + sourceFraction()
+                                       : tr(L"! 提示", L"! Check"),
                  p.alert);
         }
     }
@@ -211,8 +217,9 @@ inline void Screen::drawHeader(Canvas& g, const Palette& p) {
         Target main = unread.empty() ? Target{Desk, HealthTab} : Target{ReviewNew};
         if (alert) {
             link({Problem}, {bx - 5, 81, 146, 26},
-                 unknown ? tr(L"状态未知  ", L"Unknown  ") + to_wstring(unknown)
-                         : tr(L"查看读取提示", L"Scan status"),
+                 model.db.incomplete ? scanSummary()
+                 : unknown           ? tr(L"状态未知  ", L"Unknown  ") + to_wstring(unknown)
+                                     : tr(L"查看读取提示", L"Scan status"),
                  p.alert);
             b.y = 109;
         }
@@ -229,6 +236,9 @@ inline void Screen::drawHeader(Canvas& g, const Palette& p) {
         link({Desk, GuideTab}, {118, ty, 132, 27}, tr(L"查看快速入门  →", L"Quick guide  →"), p.active);
     else if (!rail && w >= 700)
         link({Desk, LogTab}, {132, ty, 132, 27}, tr(L"时间线  ·  Ctrl+L", L"Timeline  ·  Ctrl+L"), p.active);
+    if (!model.db.entries.empty())
+        link({PreviewMinimal}, {w - (pinCount > 4 ? 290 : 149), ty, 129, 27},
+             tr(L"精简启动项  →", L"Preview minimal  →"), p.active);
     if (pinCount > 4)
         link({AllPins}, {w - 149, ty, 129, 27},
              tr(L"查看常用 (", L"All pins (") + to_wstring(pinCount) + L")  ›", p.active);
