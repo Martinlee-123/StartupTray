@@ -1,0 +1,52 @@
+# StartupTray
+
+Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系统托盘，在详细管理中按分类整理启动项、查看变化、恢复之前的开关状态。
+
+**v0.9.9 Beta 3** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
+
+[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Setup-x64.msi) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
+
+![启动概览，演示数据中共 16 个应用，9 个开启，7 个关闭](samples/Demo.png)
+
+## 先用示例试一遍
+
+1. 下载免安装版，将压缩包完整解压到一个固定文件夹。
+2. 双击 `Try-Demo.cmd`，确认窗口标题中有 **Beta 3** 和 **演示模式**。用 16 个示例应用练习开关、置顶、拖动分组和恢复。关闭演示后会清空示例中的改动。
+3. 要管理本机应用，先从托盘退出旧版，再双击 `Open-Manager.cmd`。更改通常在下次登录生效，已经运行的程序会继续运行。
+
+> 当前是未签名测试版。请核对下载来源和校验值，保留系统保护设置。免安装版与 MSI 版共用当前账户的本地配置。若使用过延迟启动，请先阅读[更新和卸载说明](StartupTray-src/README.md)。
+
+## 主要功能
+
+| 使用场景 | 操作 |
+| --- | --- |
+| 快速调整常用开关 | 在卡片右上角点击图钉，随后从托盘打开快捷面板。 |
+| 找到所有已开启的应用 | 在专业视图点击「已开启」数字。窄窗口可以通过「全部应用」筛选。 |
+| 整理启动项 | 展开分类、拖动排序或新建分类，按需要切换简洁和专业视图。 |
+| 查看变动 | 按 `Ctrl + L` 查看时间线和手动快照。按 `Ctrl + H` 查看本工具的操作历史及可恢复项。 |
+| 分场景管理 | 按 `Ctrl + T` 选择办公、游戏或精简场景，预览变更后再应用。 |
+| 了解启动项 | 打开「启动体检」，查看文件路径、重复目标和运行中进程的资源采样。 |
+
+### 快捷面板
+
+<img src="samples/Quick.png" width="382" alt="快捷面板，显示常用应用的开关和分类">
+
+[深色简洁视图](samples/Simple.png) · [时间线](samples/Timeline.png) · [启动体检](samples/Impact.png)
+
+## 使用边界
+
+- 程序主要读取 Run、StartupApproved 和启动文件夹。权限、系统策略和应用自行注册都可能影响清单。无法确认状态的项目会保留原记录。
+- 设置与记录保存在当前账户的 `%LOCALAPPDATA%\StartupTray`。请勿将本机启动记录、日志、快照或包含个人路径的截图上传到公开问题中。
+- 工具不会自行开启随登录启动。启用延迟计划后，移动或卸载程序前应先取消延迟并恢复对应开关。
+- 已运行自动测试和演示验证。真实系统托盘、MSI 安装升级、注销及重启效果仍需实机验证。详见[测试说明](docs/QA.md)。
+
+## 编译和验证
+
+在 Windows 上准备 PowerShell 和 x64 MinGW-w64 工具链，确保 `g++` 与 `windres` 可用。在仓库根目录运行以下命令。
+
+```powershell
+.\StartupTray-src\build.ps1 -OutDir .\build
+.\build\StartupTray.exe --demo
+```
+
+[编译、测试与打包步骤](BUILD.md) · [Beta 3 源码压缩包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.9-Beta3-Source.zip)

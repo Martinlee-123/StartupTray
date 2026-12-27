@@ -1,0 +1,14 @@
+* -text
+*.hpp text eol=lf
+*.cpp text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.rc text eol=lf
+*.html text eol=lf
+*.manifest text eol=lf
+*.png binary
+*.ico binary
+*.zip binary
+*.msi binary

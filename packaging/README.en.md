@@ -1,0 +1,30 @@
+# StartupTray 0.9.9 Beta 3
+
+The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for Beta 3. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
+
+Windows 10 and 11 x64. This unsigned preview has no online update channel. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
+
+## Start here
+
+1. Extract the portable archive to a fixed folder. Try-Demo.cmd runs the 16 sample apps in memory. Check the window says Demo. The demo uses no real startup entries or global hotkeys, launches no delayed targets and discards all changes on exit.
+2. Launch StartupTray.exe to manage real entries. The alternative MSI installs for the current account in %LOCALAPPDATA%\Programs\StartupTray and adds one Start menu shortcut. Installation does not enable sign-in startup.
+3. Click the tray icon to open the pinned list. Open Manager for the four-column dashboard. Expand groups, move cards, click pins or inspect app details. Switch changes affect subsequent sign-ins. Close hides the window when the tray is available. Right-click the tray icon and choose Exit to quit.
+
+## Changes in this build
+
+- Ctrl+L opens the last 250 observed changes. The initial scan is silent. Later scans can compare against the prior session. Unread indicators reset on exit. An observation cannot identify the actor or exact time. The app cannot detect temporary changes between scans. Turning off alerts stops listening but later refreshes can still record differences.
+- Save a snapshot before editing. Restore previews eligible differences for up to 100 personal switches. If a batch fails, verified changes are reversed in reverse order where possible. A conflict, unreadable data or an uncertain write may require manual review. Ctrl+H shows the last 100 operations performed by StartupTray. Restore does not recreate missing programs or commands.
+- Ctrl+T opens Toolbox. Profiles exclude system, security, unfamiliar, unavailable and delayed entries. Health groups matching paths and offers local signature checks without an online revocation lookup. Classification does not establish trust. Sampling aggregates readable same-session processes by full path. CPU time and working set are not measurements of boot duration. Repeat after 250 ms or more to estimate the CPU percentage for unchanged process groups. Sign-in mode takes a single sample after about one minute.
+- Ctrl+comma opens appearance, language, global shortcut and alert settings. The new settings reader accepts three-field 0.9.4 settings and saves six fields. Back up your local folder before switching versions. A bad file can be retained and recovered from the last good settings copy. The earlier candidate built outside Windows may use different file formats.
+
+## Delay and uninstall
+
+Only an explicitly enabled personal StartupTray login shortcut can arm 30, 60 or 120 second delays. Delaying a personal, argument-free GUI app turns its original switch off. An updated target, a conflicting running process, a changed plan, exiting the tray or exceeding the deadline by more than 30 seconds may skip that launch. The original switch remains off.
+
+Before moving the app, upgrading or uninstalling it, cancel every delay and restore the corresponding switch. Review conflicts individually. Remove the StartupTray sign-in shortcut if you added it. Exit from the tray. Uninstall an installed copy through Windows Settings, or delete the extracted folder for a portable copy. Prior copies must be closed before an upgrade. Uninstalling an earlier installer first is recommended. The MSI does not reverse previous switch changes or erase your local history.
+
+## Privacy and coverage
+
+The program reads supported Run keys, Startup folders and StartupApproved states. It does not manage services, scheduled tasks, RunOnce or packaged-app startup tasks. With user confirmation it can create a personal startup shortcut or modify recognized approval states. Machine-wide changes require administrator consent. The approval format may differ between Windows versions.
+
+Preferences and pins remain in %LOCALAPPDATA%\StartupTray. History, activity, snapshots and delay plans are encrypted for the current user with DPAPI. Paths and arguments are checked with digests. Resource samples remain in memory. No telemetry, cloud sync or remote update service is included. Other applications may have their own network behavior. Do not share your private data files.
