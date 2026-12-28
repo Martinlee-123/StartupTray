@@ -4,9 +4,13 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 
 **v0.9.12 RC 1** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
 
-[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.12-RC1-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.12-RC1-Setup-x64.msi) · [下载源码](https://github.com/Martinlee-123/StartupTray/raw/refs/heads/main/downloads/StartupTray-v0.9.12-RC1-Source.zip) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
+[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Setup-x64.msi) · [下载源码](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Source.zip) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
 
 ## RC 1 候选版
+
+[GitHub 预发布页](https://github.com/Martinlee-123/StartupTray/releases/tag/v0.9.12-rc.1) · [安装和升级测试记录](https://github.com/Martinlee-123/StartupTray/actions/runs/52185816768)
+
+已在全新 GitHub 托管 Windows 环境验证首次安装、从 Beta 10 升级、拦截降级和卸载。程序和 MSI 未签名。
 
 - 从「通知中心 → 读取与备份」查看五个启动来源的数量、状态未知项及错误码。来源拒绝访问时可直接打开 Windows 启动设置核对。
 - 按 F5 重新扫描并重连失效的监听。面板隐藏约 20 秒后释放画面、图标和应用信息缓存。
@@ -68,7 +72,7 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 - 程序主要读取 Run、StartupApproved 和启动文件夹。权限、系统策略和应用自行注册都可能影响清单。无法确认状态的项目会保留原记录。
 - 设置与记录保存在当前账户的 `%LOCALAPPDATA%\StartupTray`。请勿将本机启动记录、日志、快照或包含个人路径的截图上传到公开问题中。
 - 工具不会自行开启随登录启动。启用延迟计划后，移动或卸载程序前应先取消延迟并恢复对应开关。
-- 已运行本机自动化和演示验证。独立安装测试结果请查看对应的 Actions 运行记录。真实系统托盘、注销及重启效果仍需实机验证。详见[测试说明](docs/QA.md)。
+- 已运行本机自动化和演示验证。云端安装和卸载验证通过。真实系统托盘、注销及重启效果仍需实机验证。详见[测试说明](docs/QA.md)。
 
 ## 编译和验证
 

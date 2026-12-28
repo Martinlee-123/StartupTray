@@ -1,0 +1,52 @@
+name: Verify published RC 1 downloads and Windows services
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/check-rc1.yml'
+      - 'packaging/verify_services.cpp'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  published:
+    if: github.repository == 'Martinlee-123/StartupTray' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download the four public assets and check their exact contents
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1'
+          Invoke-WebRequest "$base/SHA256SUMS-RC1.txt" -OutFile sums.txt -MaximumRetryCount 3
+          if ((Get-FileHash sums.txt).Hash -ne '81d8ded60da78fc0dafc8e972882e984d9cf238cbe5d4a8cea6abbf016175a28') { throw 'Unexpected manifest' }
+          foreach ($line in Get-Content sums.txt) {
+            $digest, $name = $line -split '  ', 2
+            Invoke-WebRequest "$base/$name" -OutFile $name -MaximumRetryCount 3
+            if ((Get-FileHash -LiteralPath $name).Hash -ne $digest) { throw "Checksum mismatch: $name" }
+            Write-Output "PASS public download $name"
+          }
+          Expand-Archive StartupTray-v0.9.12-RC1-Source.zip -DestinationPath source
+          Expand-Archive StartupTray-v0.9.12-RC1-Portable-x64.zip -DestinationPath portable
+          python -B source/packaging/verify_demo.py portable/StartupTray.exe
+      - name: Test the released version checker and report shell availability
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init -q runner-check
+          if ($LASTEXITCODE) { throw 'Cannot initialize checkout' }
+          git -C runner-check fetch -q --no-tags --depth=1 https://github.com/Martinlee-123/StartupTray.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Cannot fetch verification source' }
+          git -C runner-check checkout -q --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (git -C runner-check rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong checkout' }
+          $src = (Resolve-Path source/StartupTray-src).Path
+          windres.exe -I $src -i "$src/startup.rc" -O coff -o service.res.o
+          if ($LASTEXITCODE) { throw 'Resource compilation failed' }
+          g++.exe '-std=c++17' -Os -municode -static -I $src runner-check/packaging/verify_services.cpp service.res.o -lcrypt32 -lbcrypt -lgdiplus -lgdi32 -luser32 -ldwmapi -lshell32 -lshlwapi -lole32 -luuid -lcomctl32 -ladvapi32 -lversion -lshcore -o service.exe
+          if ($LASTEXITCODE) { throw 'Compile failed' }
+          .\service.exe
+          if ($LASTEXITCODE) { throw 'Live service check failed' }
