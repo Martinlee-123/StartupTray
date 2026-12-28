@@ -25,8 +25,9 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
     if (hot({CheckRelease}, {w - 362, 11, 149, 38}))
         g.round({w - 362, 11, 149, 38}, 7, p.hover);
     g.text(updateTitle(), {w - 362, 11, 149, 38}, 13,
-           updateStatus == UpdateStatus::Unknown ? p.alert : p.active, updateStatus == UpdateStatus::Newer,
-           DT_CENTER);
+           updateStatus == UpdateStatus::Unknown || updateStatus == UpdateStatus::Blocked ? p.alert
+                                                                                          : p.active,
+           updateStatus == UpdateStatus::Newer, DT_CENTER);
     if (hot({Problem}, {w - 207, 11, 187, 38}))
         g.round({w - 207, 11, 187, 38}, 7, p.hover);
     g.text(model.db.incomplete ? scanSummary() + L"  ›" : tr(L"关于与读取状态", L"About and scan status"),
@@ -40,7 +41,7 @@ inline void Screen::drawSettings(Canvas& g, const Palette& p) {
                            : tr(L"设置保存在当前 Windows 账户下", L"Saved locally for this Windows account"),
                {left + 63, 98, span - 220, 24}, 13, p.muted);
         g.round({right - 151, 77, 140, 32}, 15, p.soft);
-        g.text(L"v0.9.12  RC 1", {right - 151, 77, 140, 32}, 13, p.active, true, DT_CENTER);
+        g.text(L"v0.9.13  RC 2", {right - 151, 77, 140, 32}, 13, p.active, true, DT_CENTER);
     }
     const auto& prefs = preferences.value;
     auto panel = [&](int index, const wchar_t* name, const wchar_t* hint) {

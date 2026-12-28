@@ -67,7 +67,7 @@ def check(proc):
         rect=w.RECT()
         ui.GetClientRect(hwnd,c.byref(rect))
         dpi=ui.GetDpiForWindow(hwnd)
-        assert 'RC 1' in title.value
+        assert 'RC 2' in title.value
         width=round(rect.right*96/dpi)
         height=round(rect.bottom*96/dpi)
         rail=(196 if width>=1060 else 176) if width>=844 and height>=500 else 0

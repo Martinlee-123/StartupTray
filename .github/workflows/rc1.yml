@@ -1,4 +1,4 @@
-name: Verify and publish RC 1
+name: Verify and publish RC 2
 
 on:
   push:
@@ -6,13 +6,16 @@ on:
     paths:
       - '.github/workflows/rc1.yml'
       - 'packaging/verify_install.py'
-      - 'downloads/StartupTray-v0.9.12-RC1-*'
+      - 'packaging/verify_desktop.py'
+      - 'packaging/verify_signing.ps1'
+      - 'packaging/verify_trust.cpp'
+      - 'downloads/StartupTray-v0.9.13-RC2-*'
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: startuptray-rc1
+  group: startuptray-rc2
   cancel-in-progress: false
 
 jobs:
@@ -31,10 +34,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'Cannot fetch candidate' }
           git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong commit' }
-          if ((Get-Content downloads/candidate.txt -Raw).Trim() -ne 'v0.9.12-rc.1') { throw 'Wrong candidate' }
-      - name: Check packages, install, upgrade from Beta 10, block downgrade and uninstall
+          if ((Get-Content downloads/candidate.txt -Raw).Trim() -ne 'v0.9.13-rc.2') { throw 'Wrong candidate' }
+      - name: Check packages, install, upgrade from RC 1, block downgrade and uninstall
         shell: pwsh
         run: python -B packaging/verify_install.py --hosted-install
+
+      - name: Sign disposable copies and require native rejection of the untrusted signer
+        shell: pwsh
+        run: ./packaging/verify_signing.ps1
 
   prerelease:
     needs: verify
@@ -53,16 +60,16 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cd downloads
-          grep -E '^[0-9a-f]{64}  StartupTray-v0\.9\.12-RC1-(Portable-x64\.zip|Setup-x64\.msi|Source\.zip)$' SHA256SUMS.txt > SHA256SUMS-RC1.txt
-          test "$(wc -l < SHA256SUMS-RC1.txt)" -eq 3
-          sha256sum --check --strict SHA256SUMS-RC1.txt
+          grep -E '^[0-9a-f]{64}  StartupTray-v0\.9\.13-RC2-(Portable-x64\.zip|Setup-x64\.msi|Source\.zip)$' SHA256SUMS.txt > SHA256SUMS-RC2.txt
+          test "$(wc -l < SHA256SUMS-RC2.txt)" -eq 3
+          sha256sum --check --strict SHA256SUMS-RC2.txt
       - name: Create a new prerelease only after Windows verification
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.12-rc.1
+          tag=v0.9.13-rc.2
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists. No changes made."
@@ -71,7 +78,7 @@ jobs:
           test -z "$(git ls-remote --tags https://github.com/Martinlee-123/StartupTray.git "refs/tags/$tag")"
           cd downloads
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title 'StartupTray 0.9.12 RC 1 · Windows x64' \
-            --notes-file ../docs/RC1.md \
-            StartupTray-v0.9.12-RC1-Portable-x64.zip StartupTray-v0.9.12-RC1-Setup-x64.msi \
-            StartupTray-v0.9.12-RC1-Source.zip SHA256SUMS-RC1.txt
+            --prerelease --title 'StartupTray 0.9.13 RC 2 · Windows x64' \
+            --notes-file ../docs/RC2.md \
+            StartupTray-v0.9.13-RC2-Portable-x64.zip StartupTray-v0.9.13-RC2-Setup-x64.msi \
+            StartupTray-v0.9.13-RC2-Source.zip SHA256SUMS-RC2.txt

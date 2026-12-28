@@ -11,15 +11,15 @@ import zipfile
 from make_msi import msi, open_db, close, sql, verify
 
 HERE = Path(__file__).resolve().parent
-OLD = "StartupTray-v0.9.11-Beta10"
-NEW = "StartupTray-v0.9.12-RC1"
+OLD = "StartupTray-v0.9.12-RC1"
+NEW = "StartupTray-v0.9.13-RC2"
 SETUP = "-Setup-x64.msi"
 PORTABLE = "-Portable-x64.zip"
 SOURCE = "-Source.zip"
-OLD_CODE = "{2B8D419B-62AB-44C4-8C45-DAE99BF03AC2}"
-NEW_CODE = "{2457B461-ED28-44F5-9946-21D8EDAF9606}"
+OLD_CODE = "{2457B461-ED28-44F5-9946-21D8EDAF9606}"
+NEW_CODE = "{84CF430F-46A2-41C4-9E8E-6B3502AE58BE}"
 UPGRADE = "{9A58499E-C86F-4BF7-953B-632708E9421B}"
-BASE_SHA = "6beb452bc3f4218db0efc11f621a683d99dd5d3f5d68244b1b77af27023e89f1"
+BASE_SHA = "e9b7d81669e4ef9faf5046fd4ab38eaacf09144d74fac85e21cf0855de23b748"
 
 
 def require(ok, message):
@@ -51,10 +51,10 @@ def check_zip(path):
 
 def check_packages(folder):
     expected = sums((folder / "SHA256SUMS.txt").read_text("ascii"))
-    require(expected[OLD + SETUP] == BASE_SHA, "Unexpected Beta 10 installer")
+    require(expected[OLD + SETUP] == BASE_SHA, "Unexpected RC 1 installer")
     for name in (OLD + SETUP, NEW + SETUP, NEW + PORTABLE, NEW + SOURCE):
         require(digest((folder / name).read_bytes()) == expected[name], "Checksum mismatch: " + name)
-    for name, code, version in [(OLD, OLD_CODE, "0.9.11"), (NEW, NEW_CODE, "0.9.12")]:
+    for name, code, version in [(OLD, OLD_CODE, "0.9.12"), (NEW, NEW_CODE, "0.9.13")]:
         db = open_db(folder / (name + SETUP), 0)
         try:
             props = dict(sql(db, "SELECT @Property@, @Value@ FROM @Property@", read=True))
@@ -132,10 +132,12 @@ def run_install_test(folder, payload):
         installed()
         invoke("first removal", "/x", NEW_CODE)
         removed()
-        invoke("Beta 10 install", "/i", folder / (OLD + SETUP))
-        require(state(OLD_CODE) == 5 and exe.exists(), "Beta 10 missing")
-        invoke("Beta 10 to RC 1 upgrade", "/i", folder / (NEW + SETUP))
+        invoke("RC 1 install", "/i", folder / (OLD + SETUP))
+        require(state(OLD_CODE) == 5 and exe.exists(), "RC 1 missing")
+        invoke("RC 1 to RC 2 upgrade", "/i", folder / (NEW + SETUP))
         installed()
+        from verify_desktop import check_tray
+        check_tray(exe)
         invoke("downgrade protection", "/i", folder / (OLD + SETUP), True)
         installed()
         invoke("final removal", "/x", NEW_CODE)

@@ -40,7 +40,7 @@ struct CrashLog {
 
         SYSTEMTIME utc{};
         GetSystemTime(&utc);
-        char line[] = "0000-00-00T00:00:00Z 0.9.12.1 SEH 0x00000000\r\n";
+        char line[] = "0000-00-00T00:00:00Z 0.9.13.2 SEH 0x00000000\r\n";
         digits(line, utc.wYear, 4);
         digits(line + 5, utc.wMonth, 2);
         digits(line + 8, utc.wDay, 2);

@@ -149,18 +149,27 @@ inline Str extension(const Str& s) {
     auto p = s.find_last_of(L'.');
     return p == Str::npos ? L"" : lower(s.substr(p));
 }
+// Only used before first interactive display in a tray-only session.
+inline thread_local std::array<Str, 3> startupPaths;
+inline const KNOWNFOLDERID* const startupIds[] = {&FOLDERID_LocalAppData, &FOLDERID_Startup,
+                                                  &FOLDERID_CommonStartup};
+inline Str shellPath(REFKNOWNFOLDERID id) {
+    PWSTR p = nullptr;
+    Str path;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, nullptr, &p)) && p)
+        path = p;
+    CoTaskMemFree(p);
+    return path;
+}
 inline Str known(REFKNOWNFOLDERID id) {
 #ifdef STARTUPTRAY_TEST
     if (testRoot && IsEqualGUID(id, FOLDERID_Startup))
         return testFolder;
 #endif
-    PWSTR p = nullptr;
-    Str path;
-    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, nullptr, &p)))
-        path = p;
-    if (p)
-        CoTaskMemFree(p);
-    return path;
+    for (size_t i = 0; i < startupPaths.size(); ++i)
+        if (!startupPaths[i].empty() && IsEqualGUID(id, *startupIds[i]))
+            return startupPaths[i];
+    return shellPath(id);
 }
 inline Str exePath() {
     wchar_t b[32768] = {};

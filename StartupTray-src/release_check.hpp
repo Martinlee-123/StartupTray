@@ -108,7 +108,9 @@ struct UpdateCheck {
         ST_HTTP(QueryHeaders);
         ST_HTTP(ReadData);
 #undef ST_HTTP
-        DWORD fetch(const wchar_t* host, const wchar_t* route, std::string& data) const {
+        DWORD fetch(const wchar_t* host, const wchar_t* route, std::string& data,
+                    size_t limit = 262144) const {
+            data.clear();
             if (!Open || !CloseHandle || !SetTimeouts || !Connect || !OpenRequest || !SetOption ||
                 !SendRequest || !ReceiveResponse || !QueryHeaders || !ReadData)
                 return 0;
@@ -121,7 +123,7 @@ struct UpdateCheck {
                 }
             };
             Internet session{
-                Open(L"StartupTray/0.9.12", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
+                Open(L"StartupTray/0.9.13", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
                 CloseHandle};
             if (!session.h || !SetTimeouts(session.h, 2000, 3000, 3000, 4000))
                 return 0;
@@ -143,9 +145,9 @@ struct UpdateCheck {
                 return status;
             char buf[4096];
             auto start = GetTickCount64();
-            while (GetTickCount64() - start < 6000) {
+            while (GetTickCount64() - start < (limit > 262144 ? 30000 : 6000)) {
                 DWORD n = 0;
-                if (!ReadData(request.h, buf, sizeof(buf), &n) || data.size() + n > 262144)
+                if (!ReadData(request.h, buf, sizeof(buf), &n) || data.size() + n > limit)
                     return 0;
                 if (!n)
                     return 200;
@@ -186,13 +188,13 @@ struct UpdateCheck {
         }
         return 0;
     }
-    bool start() {
+    bool start(LPTHREAD_START_ROUTINE task = run, State input = {}) {
         if (handle)
             return false;
-        state = std::make_shared<Result>();
+        state = input ? std::move(input) : std::make_shared<Result>();
         auto transfer = new State(state);
         started = GetTickCount64();
-        handle = CreateThread(nullptr, 0, run, transfer, 0, nullptr);
+        handle = CreateThread(nullptr, 0, task, transfer, 0, nullptr);
         if (!handle) {
             delete transfer;
             state.reset();

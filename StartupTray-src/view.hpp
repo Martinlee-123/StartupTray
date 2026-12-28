@@ -139,9 +139,9 @@ struct Screen {
     int section = home;
     bool showingHistory() const { return full && section == past; }
     static constexpr int settings = -5;
-    enum class UpdateStatus { Idle, Checking, Current, Newer, Unknown };
+    enum class UpdateStatus { Idle, Checking, Current, Newer, Downloading, Blocked, Verified, Unknown };
     UpdateStatus updateStatus = UpdateStatus::Idle;
-    Str availableVersion;
+    Str availableVersion, blockReason;
     bool stableLink = false, limitedCheck = false;
     Str updateTitle() const {
         switch (updateStatus) {
@@ -149,6 +149,12 @@ struct Screen {
             return tr(L"正在检查…", L"Checking…");
         case UpdateStatus::Current:
             return tr(L"已是最新 · 再查", L"Up to date · Recheck");
+        case UpdateStatus::Downloading:
+            return tr(L"正在校验…", L"Verifying…");
+        case UpdateStatus::Blocked:
+            return tr(L"查看原因", L"Review issue");
+        case UpdateStatus::Verified:
+            return tr(L"确认安装", L"Review install");
         case UpdateStatus::Newer:
             return tr(L"查看新版 ↗", L"View update");
         case UpdateStatus::Unknown:
@@ -163,6 +169,12 @@ struct Screen {
             return tr(L"正在检查 GitHub 版本…", L"Checking GitHub…");
         case UpdateStatus::Current:
             return tr(L"上次检查时已是最新版", L"Up to date at last check");
+        case UpdateStatus::Downloading:
+            return tr(L"正在下载并核对安装包…", L"Downloading and verifying…");
+        case UpdateStatus::Blocked:
+            return blockReason;
+        case UpdateStatus::Verified:
+            return tr(L"已核对签名 · 等待确认 ", L"Verified. Review ") + availableVersion;
         case UpdateStatus::Newer:
             return tr(L"发现新版 ", L"Available: ") + availableVersion +
                    (limitedCheck ? tr(L" · 部分来源不可用", L" · Partial check") : L"");

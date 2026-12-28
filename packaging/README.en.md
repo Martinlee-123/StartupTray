@@ -1,14 +1,14 @@
-# StartupTray 0.9.12 RC 1
+# StartupTray 0.9.13 RC 2
 
-The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for RC 1. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
+The portable build includes Try-Demo.cmd for isolated samples and Open-Manager.cmd for the real dashboard. Exit the previous version via its tray menu before opening the real dashboard. Check the window title for RC 2. The sidebar offers Simple and Pro views. Select totals to filter the four-column app grid. In smaller windows use the top toolbar and the overflow menu. The view choice is stored in layout-v1.dat for the current user. Demo choices reset on exit.
 
 Windows 10 and 11 x64. This unsigned preview checks GitHub only on request. Open Start.html for the illustrated offline guide in Chinese and English. The program uses Simplified Chinese, Traditional Chinese and English.
 
-## Try RC 1
+## Try RC 2
 
 Open Notifications and select Scan and backup for per-source status, item counts, unknown states and Windows error codes. A dash after a failed read means the count is unknown. Press F5 to retry failed watches without resetting active ones. The hidden panel releases its image, icons and metadata caches after about 20 seconds.
 
-Update checks cover release candidates and stable releases. Beta 10 uses a separate manifest. Download RC 1 manually for the first upgrade, exit the previous version and review any delayed launches before switching.
+Update checks cover release candidates and stable releases. Beta 10 uses a separate manifest. Download RC 2 manually for the first upgrade, exit the previous version and review any delayed launches before switching.
 
 - Press Ctrl+F to combine search terms. Try wx for 微信 or wct for WeChat. Pinyin initials cover common simplified Chinese characters. Use the original name for rare characters or alternate pronunciations.
 - Select Preview minimal on the overview to review a lean startup. Custom starts with every switch set to Keep. Choices are saved separately for four profiles. Select Apply and confirm to change any startup switches.
@@ -24,7 +24,7 @@ Reset defaults applies to the same settings. Startup switch states, hotkeys, lau
 
 Right-click an app for recommendations, pinning, location or file properties. File actions require a verified local EXE. If Windows denies access to a source, check Settings > Apps > Startup and use F5 to retry.
 
-Version and updates asks before contacting api.github.com for the latest stable release and raw.githubusercontent.com for downloads/candidate.txt. Requests include an app version and normal connection metadata. No inventory or logs are sent. Demo mode stays offline. Browser navigation requires confirmation. No code is downloaded or run by the checker.
+Version and updates asks before contacting api.github.com for the latest stable release and raw.githubusercontent.com for downloads/candidate.txt. Requests include an app version and normal connection metadata. No inventory or logs are sent. Demo mode stays offline. Browser navigation requires confirmation. A separate prompt offers a download from the repository and checks SHA-256 and both Authenticode signatures. Windows may contact certificate services. Both files must share a trusted signing certificate. RC 2 is unsigned and cannot launch an update. Only an installed, signed version with a matching newer MSI and a second confirmation can start Windows Installer.
 
 The quick panel rescans startup states each time it opens. On first open it reads pinned app details in the background. Use F5 to refresh names and icons. The hidden panel keeps up to eight app icons and drops its saved frame after about 20 seconds.
 

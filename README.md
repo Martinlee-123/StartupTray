@@ -2,20 +2,18 @@
 
 Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系统托盘，在详细管理中按分类整理启动项、查看变化、恢复之前的开关状态。
 
-**v0.9.12 RC 1** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
+**v0.9.13 RC 2** · 简体中文 / 繁體中文 / English · C++17 / Win32 · [English guide](packaging/README.en.md)
 
-[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Setup-x64.msi) · [下载源码](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1/StartupTray-v0.9.12-RC1-Source.zip) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
+[下载免安装版 ZIP](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.13-rc.2/StartupTray-v0.9.13-RC2-Portable-x64.zip) · [下载 MSI 安装包](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.13-rc.2/StartupTray-v0.9.13-RC2-Setup-x64.msi) · [下载源码](https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.13-rc.2/StartupTray-v0.9.13-RC2-Source.zip) · [SHA-256 校验值](downloads/SHA256SUMS.txt) · [使用手册](StartupTray-src/README.md)
 
-## RC 1 候选版
+## RC 2 候选版
 
-[GitHub 预发布页](https://github.com/Martinlee-123/StartupTray/releases/tag/v0.9.12-rc.1) · [安装和升级测试记录](https://github.com/Martinlee-123/StartupTray/actions/runs/52185816768) · [公开下载、托盘和联网验证](https://github.com/Martinlee-123/StartupTray/actions/runs/52196027711)
+[GitHub 预发布页](https://github.com/Martinlee-123/StartupTray/releases/tag/v0.9.13-rc.2) · [测试记录和限制](docs/QA.md) · [云端验证进度](https://github.com/Martinlee-123/StartupTray/actions)
 
-已在全新 GitHub 托管 Windows 环境验证首次安装、从 Beta 10 升级、拦截降级和卸载。程序和 MSI 未签名。
-
-- 从「通知中心 → 读取与备份」查看五个启动来源的数量、状态未知项及错误码。来源拒绝访问时可直接打开 Windows 启动设置核对。
-- 按 F5 重新扫描并重连失效的监听。面板隐藏约 20 秒后释放画面、图标和应用信息缓存。
-- 版本比较支持 Beta、RC 和正式版。Beta 10 使用独立的旧版清单，首次升级至 RC 1 请用上方链接下载，退出旧版后再切换。
-- [安装与升级说明](docs/RC1.md) · [本机回归测试](docs/QA.md) · [云端安装测试](https://github.com/Martinlee-123/StartupTray/actions)
+- 设置 → 版本与更新。发现新版后，可查看发布页或下载并校验安装包。程序核对 SHA-256、Windows 签名、发布者证书、产品与版本。验证不通过就停止。RC 2 未签名，升级请使用上方手动下载链接。
+- 静默启动时按需读取 Windows 系统目录。五轮本机测试中，打开面板前的主进程工作集中位数从 10.39 MiB 降至 9.32 MiB。短时目录查询进程的中位耗时为 201 毫秒。
+- 详细管理首次打开会显示六步引导。按 F1 重播，按 Esc 跳过。想先体验，请解压免安装包，双击 Try-Demo.cmd。
+- 旧版用户请先处理延迟启动计划，从托盘退出旧版。详见[升级与卸载说明](docs/RC2.md)。
 
 ![启动来源的示例画面](samples/Sources.png)
 
@@ -45,7 +43,7 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 ## 先用示例试一遍
 
 1. 下载免安装版，将压缩包完整解压到一个固定文件夹。
-2. 双击 `Try-Demo.cmd`，确认窗口标题中有 **RC 1** 和 **演示模式**。用 16 个示例应用练习开关、置顶、拖动分组和恢复。关闭演示后会清空示例中的改动。
+2. 双击 `Try-Demo.cmd`，确认窗口标题中有 **RC 2** 和 **演示模式**。用 16 个示例应用练习开关、置顶、拖动分组和恢复。关闭演示后会清空示例中的改动。
 3. 要管理本机应用，先从托盘退出旧版，再双击 `Open-Manager.cmd`。更改通常在下次登录生效，已经运行的程序会继续运行。
 
 > 当前是未签名测试版。请核对下载来源和校验值，保留系统保护设置。免安装版与 MSI 版共用当前账户的本地配置。若使用过延迟启动，请先阅读[更新和卸载说明](StartupTray-src/README.md)。
@@ -72,7 +70,7 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 - 程序主要读取 Run、StartupApproved 和启动文件夹。权限、系统策略和应用自行注册都可能影响清单。无法确认状态的项目会保留原记录。
 - 设置与记录保存在当前账户的 `%LOCALAPPDATA%\StartupTray`。请勿将本机启动记录、日志、快照或包含个人路径的截图上传到公开问题中。
 - 工具不会自行开启随登录启动。启用延迟计划后，移动或卸载程序前应先取消延迟并恢复对应开关。
-- 已运行本机自动化和演示验证。云端安装和卸载验证通过。已验证云端托盘注册和图标定位。用户桌面的实际点击、注销及重启效果仍需验证。详见[测试说明](docs/QA.md)。
+- 当前为未签名预发布版。Windows 10 和 11 的真实注销、重启及多显示器环境尚未完成验收。详见[测试说明](docs/QA.md)。
 
 ## 编译和验证
 
@@ -83,4 +81,4 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 .\build\StartupTray.exe --demo
 ```
 
-[编译、测试与打包步骤](BUILD.md) · [RC 1 测试说明](docs/QA.md) · [Beta 10 测试说明](docs/QA-Beta10.md) · [Beta 8 测试说明](docs/QA-Beta8.md) · [Beta 4 测试说明](docs/QA-Beta4.md) · [包含 Beta 3 的下载目录](downloads/) · [Beta 3 测试记录](docs/QA-Beta3.md)
+[编译、测试与打包步骤](BUILD.md) · [RC 2 测试说明](docs/QA.md) · [RC 1 测试说明](docs/QA-RC1.md) · [Beta 10 测试说明](docs/QA-Beta10.md) · [Beta 8 测试说明](docs/QA-Beta8.md) · [Beta 4 测试说明](docs/QA-Beta4.md) · [包含 Beta 3 的下载目录](downloads/) · [Beta 3 测试记录](docs/QA-Beta3.md)

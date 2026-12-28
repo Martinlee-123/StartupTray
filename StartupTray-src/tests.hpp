@@ -655,6 +655,8 @@ static void liveReadOnly() {
 }
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc == 2 && Str(argv[1]) == FolderProbe::option)
+        return FolderProbe::send();
     if (argc == 2 && Str(argv[1]) == L"--benchmark") {
         liveBenchmark();
         return 0;
@@ -670,6 +672,65 @@ int wmain(int argc, wchar_t** argv) {
         if (SUCCEEDED(co))
             OleUninitialize();
         return 0;
+    }
+    {
+        FolderProbe::Packet invalid{};
+        CHECK(!FolderProbe::accept(invalid));
+        if (FolderProbe::load()) {
+            for (size_t i = 0; i < startupPaths.size(); ++i)
+                CHECK(startupPaths[i] == shellPath(*startupIds[i]));
+            puts("PASS isolated Windows folder query matches direct shell resolution.");
+        } else
+            puts("Windows folder probe unavailable, using system path fallback.");
+        startupPaths = {};
+    }
+    {
+        const auto current = Installer::current();
+        const auto newer = Version::parse("v1.0.0");
+        CHECK(Installer::filename(current) == L"StartupTray-v0.9.13-RC2-Setup-x64.msi");
+        CHECK(Installer::filename(newer) == L"StartupTray-v1.0.0-Setup-x64.msi");
+        CHECK(Installer::filename(Version::parse("v1.1.1-beta.5")) ==
+              L"StartupTray-v1.1.1-Beta5-Setup-x64.msi");
+        CHECK(Installer::filename(Version::parse("v1.2.3/evil")).empty());
+        CHECK(Installer::upgrade(newer) && !Installer::upgrade(current));
+        CHECK(!Installer::upgrade(Version::parse("0.9.13-rc.3")));
+        CHECK(!Installer::upgrade(Version::parse("0.9.12-rc.1")));
+        CHECK(!Installer::upgrade(Version::parse("256.0.0")));
+        std::string hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        std::string manifest = hash + "  StartupTray-v1.0.0-Setup-x64.msi\r\n";
+        auto name = Installer::filename(newer);
+        Str expected(hash.begin(), hash.end());
+        CHECK(Installer::sha("abc", 3) == expected && Installer::expected(manifest, name) == expected);
+        CHECK(Installer::expected(manifest + manifest, name).empty());
+        CHECK(Installer::expected(manifest, L"setup.msi").empty());
+        CHECK(Installer::expected("g" + manifest.substr(1), name).empty());
+        CHECK(!Installer::sameSigner({}, {}));
+        CHECK(!Installer::sameSigner(expected, Str(64, L'a')));
+        CHECK(Installer::sameSigner(expected, expected));
+        Installer bad(newer);
+        bad.inspect("abd", expected);
+        CHECK(bad.status == Installer::Corrupt && !bad.launch());
+        Installer unsignedFile(newer);
+        unsignedFile.inspect("abc", expected);
+        CHECK(unsignedFile.status == Installer::Untrusted && !unsignedFile.launch());
+        Client bg;
+        bg.full = true;
+        bg.section = Screen::home;
+        for (auto code : {Installer::Network, Installer::Corrupt, Installer::Untrusted,
+                          Installer::NotInstalled, Installer::WrongProduct, Installer::Ready}) {
+            auto job = std::make_shared<Installer>(newer);
+            job->status = code;
+            bg.updateStatus = Screen::UpdateStatus::Downloading;
+            bg.updateCheck.state = job;
+            bg.updateCheck.handle = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+            CHECK(bg.updateCheck.handle);
+            bg.checkFinished();
+            CHECK(!bg.updateCheck.handle && !bg.updateCheck.state && !bg.updateSummary().empty());
+            CHECK(bg.updateStatus == (code == Installer::Ready ? Screen::UpdateStatus::Verified
+                                                               : Screen::UpdateStatus::Blocked));
+            CHECK(!job->launch());
+        }
+        puts("PASS MSI origin, hash, version, untrusted signature rejection and background results.");
     }
     logic();
     classificationTests();

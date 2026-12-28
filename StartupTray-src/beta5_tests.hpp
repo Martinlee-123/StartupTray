@@ -124,7 +124,7 @@ static void crashLogTests(const Str& dir) {
     CHECK(bytesFromFile(name, content, CrashLog::limit));
     std::string line(content.begin(), content.end());
     CHECK(line.find("StartupTray crash log v1\r\n") == 0);
-    CHECK(line.find("Z 0.9.12.1 SEH 0xC0000005\r\n") != std::string::npos);
+    CHECK(line.find("Z 0.9.13.2 SEH 0xC0000005\r\n") != std::string::npos);
     CHECK(line.find('\\') == std::string::npos && line.find(".exe") == std::string::npos);
     auto file = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     CHECK(file != INVALID_HANDLE_VALUE);

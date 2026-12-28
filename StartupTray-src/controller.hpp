@@ -3,7 +3,7 @@
 #include "watch.hpp"
 #include "category_ui.hpp"
 #include "transfer.hpp"
-#include "release_check.hpp"
+#include "installer.hpp"
 
 namespace st {
 constexpr UINT trayMessage = WM_APP + 11, showMessage = WM_APP + 12;
@@ -90,6 +90,9 @@ struct Client : Screen {
     bool applyConfig(const PortableConfig& next);
     void transferConfig(Action action);
     UpdateCheck updateCheck;
+    Version offered;
+    std::shared_ptr<Installer> verified;
+    void finishDownload(bool done);
     void checkVersion();
     void openRelease();
     void checkFinished();
@@ -108,10 +111,10 @@ struct Client : Screen {
         useEnglish = preferences.value.english();
         useTraditional = preferences.value.traditional();
         SetWindowTextW(quick, tr(L"开机自启动", L"StartupTray"));
-        SetWindowTextW(details, preview() ? tr(L"StartupTray RC 1   ·   演示模式（仅示例）",
-                                               L"StartupTray RC 1   ·   Demo (sample data)")
-                                          : tr(L"StartupTray RC 1   ·   详细管理",
-                                               L"StartupTray RC 1   ·   Startup apps"));
+        SetWindowTextW(details, preview() ? tr(L"StartupTray RC 2   ·   演示模式（仅示例）",
+                                               L"StartupTray RC 2   ·   Demo (sample data)")
+                                          : tr(L"StartupTray RC 2   ·   详细管理",
+                                               L"StartupTray RC 2   ·   Startup apps"));
         SendMessageW(edit, EM_SETCUEBANNER, TRUE,
                      LPARAM(tr(L"应用、拼音首字母或路径", L"Apps, initials or paths")));
         resetEditFont();
@@ -570,6 +573,9 @@ struct Client : Screen {
         const bool cold = !quick && !detailed && !full && initialQuick && !model.demo;
         if (cold)
             read(true, true);
+        // Reuse the snapshot for the initial read only. All interactive actions
+        // and worker threads consult Windows directly.
+        startupPaths = {};
         if (!ensurePanels(detailed)) {
             MessageBoxW(host,
                         tr(L"无法打开面板，请退出并重新启动。",
@@ -1009,11 +1015,11 @@ struct Client : Screen {
                 tr(L"演示模式使用示例数据。修改仅在本窗口生效，退出演示即清空。不会扫描或修改实际启动项。",
                    L"This demo uses samples. Changes are held in memory until the window closes. Real "
                    L"startup items are never scanned or modified."),
-                L"StartupTray   0.9.12 RC 1", MB_ICONINFORMATION | MB_OK);
+                L"StartupTray   0.9.13 RC 2", MB_ICONINFORMATION | MB_OK);
             return;
         }
-        Str msg = tr(L"StartupTray   0.9.12 RC 1\n\n本次检测到 ",
-                     L"StartupTray   0.9.12 RC 1\n\nStartup items found  ") +
+        Str msg = tr(L"StartupTray   0.9.13 RC 2\n\n本次检测到 ",
+                     L"StartupTray   0.9.13 RC 2\n\nStartup items found  ") +
                   to_wstring(model.db.entries.size()) + tr(L" 项。\n", L".\n");
         msg += scanSummary() + L"\n";
         if (model.db.incomplete)

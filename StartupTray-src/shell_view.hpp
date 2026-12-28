@@ -7,7 +7,7 @@ inline void Screen::drawRail(Canvas& g, const Palette& p) {
     g.fill({-1, 0, 1, h + 2}, p.edge);
     g.brand(x + 15, 20, 34);
     g.text(L"StartupTray", {x + 56, 14, rail - 59, 27}, rail < 190 ? 15 : 17, p.ink, true);
-    g.text(L"v0.9.12   RC 1", {x + 57, 38, rail - 62, 19}, 12, p.muted);
+    g.text(L"v0.9.13   RC 2", {x + 57, 38, rail - 62, 19}, 12, p.muted);
     const int pitch = std::clamp((h - (h >= 573 ? 226 : 152)) / 12, 28, 47);
     const bool spacious = h >= 573;
     int y = spacious ? 82 : 69;

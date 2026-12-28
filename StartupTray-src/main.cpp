@@ -1,6 +1,7 @@
 #include "controller.hpp"
 #include "demo.hpp"
 #include "diagnostics.hpp"
+#include "folder_probe.hpp"
 
 namespace st {
 Client app;
@@ -326,6 +327,9 @@ LRESULT CALLBACK receiver(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_DISPLAYCHANGE:
     case WM_FONTCHANGE:
     case WM_SETTINGCHANGE:
+        if (msg == WM_SETTINGCHANGE)
+            startupPaths = {};
+        [[fallthrough]];
     case WM_THEMECHANGED:
         app.snapshot.clear();
         app.applyTheme(app.night());
@@ -460,7 +464,7 @@ bool ensurePanels(bool detailed) {
     int height = std::min<int>(MulDiv(824, d, 96), a.bottom - a.top - 24);
     app.details =
         CreateWindowExW(WS_EX_APPWINDOW, className,
-                        tr(L"StartupTray RC 1   ·   详细管理", L"StartupTray RC 1   ·   Startup apps"),
+                        tr(L"StartupTray RC 2   ·   详细管理", L"StartupTray RC 2   ·   Startup apps"),
                         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, (a.right + a.left - width) / 2,
                         (a.top + a.bottom - height) / 2, width, height, nullptr, nullptr, inst, nullptr);
     if (!app.quick || !app.details)
@@ -515,6 +519,10 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         needApartment();
         return int(machineOperation(args[2], args[3], args[4]));
     }
+    if (args.size() == 2 && args[1] == FolderProbe::option)
+        return FolderProbe::send();
+    if (args.size() == 2 && args[1] == L"--tray")
+        FolderProbe::load();
     const bool preview = args.size() >= 2 && !_wcsicmp(args[1].c_str(), L"--demo");
     if (args.size() > 1 && !preview && args[1] != L"--details" && args[1] != L"--tray")
         return ERROR_INVALID_PARAMETER;
@@ -536,7 +544,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         bool oldVersion = false;
         for (int k = 0; k < 20; k++) {
             if (HWND prev = FindWindowW(hostName, appName)) {
-                if (!GetPropW(prev, L"StartupTray.RC1")) {
+                if (!GetPropW(prev, L"StartupTray.RC2")) {
                     oldVersion = true;
                     break;
                 }
@@ -595,6 +603,7 @@ int run(HINSTANCE inst, const vector<Str>& args) {
         SetPropW(app.host, L"StartupTray.Fast5", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Beta8", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Beta10", reinterpret_cast<HANDLE>(1));
+        SetPropW(app.host, L"StartupTray.RC2", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.RC1", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Visual3", reinterpret_cast<HANDLE>(1));
         SetPropW(app.host, L"StartupTray.Activity", reinterpret_cast<HANDLE>(1));

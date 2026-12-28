@@ -137,23 +137,24 @@ inline void Client::transferConfig(Action action) {
 }
 inline void Client::checkVersion() {
     if (model.demo) {
-        notify(tr(L"演示模式不会联网，当前为 RC 1", L"Offline demo. Version 0.9.12 RC 1."));
+        notify(tr(L"演示模式不会联网，当前为 RC 2", L"Offline demo. Version 0.9.13 RC 2."));
         return;
     }
-    if (updateStatus == UpdateStatus::Newer) {
+    if (updateStatus == UpdateStatus::Newer || updateStatus == UpdateStatus::Blocked ||
+        updateStatus == UpdateStatus::Verified) {
         openRelease();
         return;
     }
     if (updateCheck.handle) {
-        notify(tr(L"正在检查更新…", L"Checking for updates…"));
+        notify(updateSummary());
         return;
     }
     busy = true;
     bool go = confirmAction(
         tr(L"版本与更新", L"Version and updates"),
-        tr(L"StartupTray 0.9.12 RC 1（未签名）\n\n现在访问 GitHub 检查正式版与候选版？"
+        tr(L"StartupTray 0.9.13 RC 2（未签名）\n\n现在访问 GitHub 检查正式版与候选版？"
            L"只获取公开版本信息，不上传应用清单，不自动下载安装。",
-           L"StartupTray 0.9.12 RC 1 (unsigned)\n\nCheck GitHub for stable and candidate versions?"
+           L"StartupTray 0.9.13 RC 2 (unsigned)\n\nCheck GitHub for stable and candidate versions?"
            L" No app list is sent. Nothing will be installed."));
     busy = false;
     if (!go)
@@ -171,13 +172,17 @@ inline void Client::checkFinished() {
     if (busy || !updateCheck.handle)
         return;
     bool ready = WaitForSingleObject(updateCheck.handle, 0) == WAIT_OBJECT_0;
-    if (!ready && GetTickCount64() - updateCheck.started < 22000)
+    bool downloading = updateStatus == UpdateStatus::Downloading;
+    if (!ready && GetTickCount64() - updateCheck.started < (downloading ? 90000 : 22000))
         return;
     if (host)
         KillTimer(host, UpdateCheck::timer);
+    if (downloading)
+        return finishDownload(ready);
     const auto result = ready && updateCheck.state ? *updateCheck.state : UpdateCheck::Result{};
     updateCheck.close();
-    const bool newer = result.latest.valid() && result.latest.parts > Version::parse("v0.9.12-rc.1").parts;
+    offered = result.latest;
+    const bool newer = offered.valid() && offered.parts > Installer::current().parts;
     availableVersion = newer ? result.latest.label() : L"";
     limitedCheck = !result.complete;
     stableLink = result.stablePage;
@@ -194,16 +199,97 @@ inline void Client::checkFinished() {
     if (newer)
         openRelease();
 }
+inline void Client::finishDownload(bool done) {
+    auto job = done ? std::static_pointer_cast<Installer>(updateCheck.state) : nullptr;
+    updateCheck.close();
+    verified.reset();
+    updateStatus = UpdateStatus::Blocked;
+    switch (job ? job->status : Installer::Network) {
+    case Installer::Ready:
+        verified = job;
+        updateStatus = UpdateStatus::Verified;
+        break;
+    case Installer::Corrupt:
+        blockReason = tr(L"文件或校验值异常，已停止", L"File or checksum error");
+        break;
+    case Installer::Untrusted:
+        blockReason = tr(L"无法确认双方签名，已停止", L"Publisher not verified");
+        break;
+    case Installer::WrongProduct:
+        blockReason = tr(L"安装包或版本不匹配", L"Wrong product or version");
+        break;
+    case Installer::NotInstalled:
+        blockReason = tr(L"免安装版请手动更新", L"Update portable copy manually");
+        break;
+    default:
+        blockReason = tr(L"下载失败或校验超时", L"Download failed or timed out");
+    }
+    if (details)
+        InvalidateRect(details, nullptr, FALSE);
+    if (showingSettings() && IsWindowVisible(details) && GetForegroundWindow() == details)
+        openRelease();
+}
 inline void Client::openRelease() {
+    if (model.demo || busy || updateCheck.handle)
+        return;
     busy = true;
-    if (confirmAction(tr(L"版本与更新", L"Version and updates"),
-                      updateSummary() +
-                          tr(L"\n\n在浏览器打开项目页？", L"\n\nOpen the project in your browser?"))) {
+    const Str title = tr(L"版本与更新", L"Version and updates");
+    bool browse = false;
+    if (updateStatus == UpdateStatus::Verified && verified) {
+        if (confirmAction(title,
+                          updateSummary() + tr(L"\n\n安装包与当前程序的发布者证书一致。请先处理所有延迟启动计"
+                                               L"划。现在退出 StartupTray 并打开 Windows 安装程序？",
+                                               L"\n\nPublisher certificates match. Resolve delayed launches "
+                                               L"first. Exit StartupTray and open Windows Installer?"))) {
+            if (verified->launch())
+                PostQuitMessage(0);
+            else {
+                blockReason = tr(L"无法启动安装程序", L"Installer could not start");
+                updateStatus = UpdateStatus::Blocked;
+            }
+        } else
+            updateStatus = UpdateStatus::Newer;
+        verified.reset();
+    } else if (updateStatus == UpdateStatus::Blocked) {
+        browse = confirmAction(title, updateSummary() +
+                                          tr(L"\n\n没有安装更新。当前程序和安装包都需要相同的受信任证书签名。"
+                                             L"要打开 GitHub 发布页查看详情吗？",
+                                             L"\n\nNothing installed. Both files require the same trusted "
+                                             L"certificate. Open GitHub releases for details?"));
+        updateStatus = UpdateStatus::Idle;
+    } else if (updateStatus == UpdateStatus::Newer) {
+        int choice = IDCANCEL;
+#ifndef STARTUPTRAY_TEST
+        Str prompt =
+            updateSummary() +
+            tr(L"\n\n是 · 从 GitHub 下载 MSI 并核对 SHA-256 和双方签名。Windows "
+               L"可能联网检查证书。未签名版本无法在应用内安装。\n否 · 在浏览器查看发布页\n取消 · 稍后再说",
+               L"\n\nYes: download the MSI from GitHub and check SHA-256 and signatures. Windows may check "
+               L"certificates online. Unsigned builds cannot install updates.\nNo: view releases in "
+               L"browser\nCancel: decide later");
+        choice = MessageBoxW(details, prompt.c_str(), title.c_str(),
+                             MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
+#endif
+        if (choice == IDYES) {
+            if (updateCheck.start(Installer::run, std::make_shared<Installer>(offered)) &&
+                SetTimer(host, UpdateCheck::timer, 150, nullptr))
+                updateStatus = UpdateStatus::Downloading;
+            else {
+                updateCheck.close();
+                updateStatus = UpdateStatus::Unknown;
+            }
+            notify(updateSummary());
+        }
+        browse = choice == IDNO;
+    }
+    if (browse) {
         auto link = stableLink ? L"https://github.com/Martinlee-123/StartupTray/releases/latest"
-                               : L"https://github.com/Martinlee-123/StartupTray";
+                               : L"https://github.com/Martinlee-123/StartupTray/releases";
         if (INT_PTR(ShellExecuteW(details, L"open", link, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
             notify(tr(L"打开网页失败", L"Unable to open the page."), true);
     }
     busy = false;
+    if (details)
+        InvalidateRect(details, nullptr, FALSE);
 }
 } // namespace st

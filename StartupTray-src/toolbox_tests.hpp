@@ -270,6 +270,9 @@ static void footprint(const char* tag) {
            m.WorkingSetSize / 1048576., unique / 1048576., m.PrivateUsage / 1048576.);
 }
 static void liveBenchmark() {
+    const auto beforeProbe = ticksMs();
+    const auto isolated = FolderProbe::load();
+    const auto shellTime = ticksMs() - beforeProbe;
     // Separate read-only process. No RegisterHotKey, no tray icon, no test changes.
     CHECK(createUI(GetModuleHandleW(nullptr), true));
     CHECK(!app.quick && !app.details && !app.edit && !panelToken);
@@ -303,6 +306,7 @@ static void liveBenchmark() {
         app.watcher.start();
     app.observe(scan());
     footprint("startup");
+    printf("BENCH Windows folder resolution %s %.2f ms.\n", isolated ? "isolated" : "fallback", shellTime);
     auto start = ticksMs();
     auto cpu = cpuTime();
     MSG msg{};
