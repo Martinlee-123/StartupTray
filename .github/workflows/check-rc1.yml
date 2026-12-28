@@ -1,4 +1,4 @@
-name: Verify published RC 1 downloads and Windows services
+name: Verify published RC 2 downloads and Windows services
 
 on:
   push:
@@ -22,18 +22,22 @@ jobs:
       - name: Download the four public assets and check their exact contents
         run: |
           $ErrorActionPreference = 'Stop'
-          $base = 'https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.12-rc.1'
-          Invoke-WebRequest "$base/SHA256SUMS-RC1.txt" -OutFile sums.txt -MaximumRetryCount 3
-          if ((Get-FileHash sums.txt).Hash -ne '81d8ded60da78fc0dafc8e972882e984d9cf238cbe5d4a8cea6abbf016175a28') { throw 'Unexpected manifest' }
+          $base = 'https://github.com/Martinlee-123/StartupTray/releases/download/v0.9.13-rc.2'
+          Invoke-WebRequest "$base/SHA256SUMS-RC2.txt" -OutFile sums.txt -MaximumRetryCount 3
+          if ((Get-FileHash sums.txt).Hash -ne '30902bab4297fd84f4fa34a537fdb2ad5f0df4d0a6cc350f5beceef55e44c496') { throw 'Unexpected manifest' }
           foreach ($line in Get-Content sums.txt) {
             $digest, $name = $line -split '  ', 2
             Invoke-WebRequest "$base/$name" -OutFile $name -MaximumRetryCount 3
             if ((Get-FileHash -LiteralPath $name).Hash -ne $digest) { throw "Checksum mismatch: $name" }
             Write-Output "PASS public download $name"
           }
-          Expand-Archive StartupTray-v0.9.12-RC1-Source.zip -DestinationPath source
-          Expand-Archive StartupTray-v0.9.12-RC1-Portable-x64.zip -DestinationPath portable
+          Expand-Archive StartupTray-v0.9.13-RC2-Source.zip -DestinationPath source
+          Expand-Archive StartupTray-v0.9.13-RC2-Portable-x64.zip -DestinationPath portable
           python -B source/packaging/verify_demo.py portable/StartupTray.exe
+          if ($LASTEXITCODE) { throw 'Published demo failed' }
+          python -B -c "import subprocess; b=subprocess.check_output(['portable/StartupTray.exe','--query-tray-folders'], timeout=10); assert len(b)==3072 and all(b[i:i+1024].decode('utf-16-le').split(chr(0))[0] for i in range(0,3072,1024))"
+          if ($LASTEXITCODE) { throw 'Folder probe failed' }
+          Write-Output 'PASS published silent startup folder probe'
       - name: Test the released version checker and report shell availability
         run: |
           $ErrorActionPreference = 'Stop'
