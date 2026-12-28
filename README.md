@@ -8,12 +8,12 @@ Windows 10 / 11 x64 的开机启动项管理工具。把常用应用固定到系
 
 ## RC 2 候选版
 
-[GitHub 预发布页](https://github.com/Martinlee-123/StartupTray/releases/tag/v0.9.13-rc.2) · [测试记录和限制](docs/QA.md) · [云端验证进度](https://github.com/Martinlee-123/StartupTray/actions)
+[GitHub 预发布页](https://github.com/Martinlee-123/StartupTray/releases/tag/v0.9.13-rc.2) · [测试记录和限制](docs/QA.md) · [安装、升级和签名测试](https://github.com/Martinlee-123/StartupTray/actions/runs/52220961607) · [公开下载与更新验证](https://github.com/Martinlee-123/StartupTray/actions/runs/52221218043)
 
 - 设置 → 版本与更新。发现新版后，可查看发布页或下载并校验安装包。程序核对 SHA-256、Windows 签名、发布者证书、产品与版本。验证不通过就停止。RC 2 未签名，升级请使用上方手动下载链接。
 - 静默启动时按需读取 Windows 系统目录。五轮本机测试中，打开面板前的主进程工作集中位数从 10.39 MiB 降至 9.32 MiB。短时目录查询进程的中位耗时为 201 毫秒。
 - 详细管理首次打开会显示六步引导。按 F1 重播，按 Esc 跳过。想先体验，请解压免安装包，双击 Try-Demo.cmd。
-- 旧版用户请先处理延迟启动计划，从托盘退出旧版。详见[升级与卸载说明](docs/RC2.md)。
+- 已通过云端全新安装、从 RC 1 升级、降级拦截和卸载测试。旧版用户请先处理延迟启动计划，从托盘退出旧版。详见[升级与卸载说明](docs/RC2.md)。
 
 ![启动来源的示例画面](samples/Sources.png)
 
